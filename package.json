@@ -1,0 +1,23 @@
+{
+  "name": "mensola",
+  "version": "1.1.0",
+  "description": "A second dock for the Mac, made of small live widgets",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/unit.js",
+    "build": "node build.js",
+    "release": "npm version minor && git push --follow-tags"
+  },
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  },
+  "dependencies": {
+    "node-ical": "^0.27.7"
+  },
+  "productName": "Mensola",
+  "private": true
+}
