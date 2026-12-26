@@ -113,11 +113,12 @@ private struct TileDrop: DropDelegate {
     func dropEntered(info i: DropInfo) { if !isTile(i) { fileOver = info.drop != nil } }
     func dropUpdated(info i: DropInfo) -> DropProposal? {
         guard isTile(i) else { return DropProposal(operation: .copy) }
-        let a = Self.dragging == item.id ? nil : past(i); if a != after { after = a }; return DropProposal(operation: .move)
+        let a = Self.dragging == nil || Self.dragging == item.id ? nil : past(i); if a != after { after = a }; return DropProposal(operation: .move)
     }
     func dropExited(info i: DropInfo) { after = nil; fileOver = false }
     func performDrop(info i: DropInfo) -> Bool {
-        defer { after = nil; fileOver = false }
+        // Once more after the tiles have moved: macOS can send a last update to whichever tile ends up under the pointer.
+        defer { after = nil; fileOver = false; DispatchQueue.main.async { after = nil } }
         if isTile(i) { guard let id = Self.dragging else { return false }; Self.dragging = nil; store.arrange(id, beside: item.id, after: past(i)); return true }
         guard let drop = info.drop else { return false }
         for p in i.itemProviders(for: [.fileURL]) { _ = p.loadObject(ofClass: URL.self) { u, _ in if let u, u.isFileURL { DispatchQueue.main.async { drop(item.id, [u]) } } } }
