@@ -2,21 +2,30 @@ import Foundation
 import Security
 
 /// The refresh token in the login keychain.
+/// An ad-hoc signed app is a new app to the keychain after every update. A newer build may overwrite the item an older one made,
+/// but not delete it, and macOS asks before it may read it ("Always Allow" settles that until the next update).
 struct Keychain: SecretStore {
-    private var item: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "app.mensola.shelf" + (customData == nil ? "" : ".dev"), kSecAttrAccount as String: "supabase-refresh-token"] }
+    var service = "app.mensola.shelf" + (customData == nil ? "" : ".dev")
+    private var item: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "supabase-refresh-token"] }
     func read() throws -> String? {
         var q = item, out: CFTypeRef?; q[kSecReturnData as String] = true
         let s = SecItemCopyMatching(q as CFDictionary, &out)
         if s == errSecItemNotFound { return nil }
-        guard s == errSecSuccess, let d = out as? Data else { throw Problem("Keychain answered \(s)") }; return String(decoding: d, as: UTF8.self)
+        guard s == errSecSuccess, let d = out as? Data else { throw Problem("Keychain answered \(s)") }
+        return String(decoding: d, as: UTF8.self).nilIfEmpty
     }
     func save(_ value: String) throws {
+        // A fresh item belongs to this build, so replace it when that is allowed.
+        SecItemDelete(item as CFDictionary)
         let data = [kSecValueData as String: Data(value.utf8)]
-        var s = SecItemUpdate(item as CFDictionary, data as CFDictionary)
-        if s == errSecItemNotFound { s = SecItemAdd(item.merging(data) { $1 }.merging([kSecAttrLabel as String: "Mensola Supabase session"]) { $1 } as CFDictionary, nil) }
+        var s = SecItemAdd(item.merging(data) { $1 }.merging([kSecAttrLabel as String: "Mensola Supabase session"]) { $1 } as CFDictionary, nil)
+        if s == errSecDuplicateItem { s = SecItemUpdate(item as CFDictionary, data as CFDictionary) }
         guard s == errSecSuccess else { throw Problem("Keychain answered \(s)") }
     }
-    func clear() { SecItemDelete(item as CFDictionary) }
+    func clear() {
+        let s = SecItemDelete(item as CFDictionary)
+        if s != errSecSuccess && s != errSecItemNotFound { SecItemUpdate(item as CFDictionary, [kSecValueData as String: Data()] as CFDictionary) }
+    }
 }
 
 @MainActor @Observable final class SupaModel {

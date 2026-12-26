@@ -7,7 +7,9 @@ import UserNotifications
     private var timers: [String: Timer] = [:], pending: [String: Double] = [:], focusEnd = 0.0
 
     func start() {
-        Notify.start(); store.onChange.append { [weak self] in self?.adjust() }; adjust(); tick()
+        Notify.start()
+        if store.state.data.focus.running || store.uses("water") && store.state.data.water.every > 0 { Notify.ask() } // carried over from an earlier version
+        store.onChange.append { [weak self] in self?.adjust() }; adjust(); tick()
         every("tick", 15) { [weak self] in self?.tick() }
         NowPlaying.shared.start()
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Background.shared.tick() } }

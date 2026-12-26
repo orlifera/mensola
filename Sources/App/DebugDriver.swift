@@ -5,9 +5,6 @@ import AppKit
 @MainActor enum DebugDriver {
     static func start() {
         guard let customData else { return }
-        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .keyDown]) { e in
-            let hit = e.window?.contentView?.hitTest(e.locationInWindow); NSLog("event %d at %@ window %d hit %@", e.type.rawValue, "\(e.locationInWindow)", e.windowNumber, hit.map { String(describing: type(of: $0)).prefix(60).description } ?? "nil"); return e
-        }
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("app.mensola.debug"), object: nil, queue: .main) { n in
             let words = (n.object as? String ?? "").split(separator: " ").map(String.init)
             MainActor.assumeIsolated {

@@ -112,12 +112,21 @@ private struct PositionPage: View {
 @MainActor private enum Rectangle_ {
     static let id = "com.knollsoft.Rectangle"
     static var installed: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil }
-    private static func set(_ values: [Edge: Int]) { let d = UserDefaults(suiteName: id); for e in Edge.allCases { d?.set(values[e] ?? 0, forKey: "screenEdgeGap" + e.rawValue.capitalized) } }
+    private static var gaps: UserDefaults? { UserDefaults(suiteName: id) }
+    private static func key(_ e: Edge) -> String { "screenEdgeGap" + e.rawValue.capitalized }
+    /// Changes only the edge the bar is on, and remembers what was there.
     static func reserve() -> String {
         guard let b = Shelf.shared.bars.values.first else { return "Show the bar first." }
-        let e = store.state.edge, n = Int((e.isSide ? b.panel.frame.width : b.panel.frame.height) + Placement.margin * 2); set([e: n]); return "Set to \(n) points. Quit and reopen Rectangle to use it."
+        _ = clear()
+        let e = store.state.edge, n = Int((e.isSide ? b.panel.frame.width : b.panel.frame.height) + Placement.margin * 2)
+        UserDefaults.standard.set([e.rawValue: gaps?.integer(forKey: key(e)) ?? 0], forKey: "rectangleBefore"); gaps?.set(n, forKey: key(e))
+        return "Set to \(n) points. Quit and reopen Rectangle to use it."
     }
-    static func clear() -> String { set([:]); return "The gaps are back to zero. Quit and reopen Rectangle to use it." }
+    static func clear() -> String {
+        guard let before = UserDefaults.standard.dictionary(forKey: "rectangleBefore") as? [String: Int] else { return "Mensola has not changed anything in Rectangle." }
+        for (k, v) in before { if let e = Edge(rawValue: k) { gaps?.set(v, forKey: key(e)) } }
+        UserDefaults.standard.removeObject(forKey: "rectangleBefore"); return "Rectangle has its earlier gap back. Quit and reopen it to use it."
+    }
 }
 
 private struct SupabasePage: View {
