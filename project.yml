@@ -1,0 +1,39 @@
+name: Mensola
+options:
+  bundleIdPrefix: app.mensola
+  deploymentTarget: { macOS: "14.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    DEAD_CODE_STRIPPING: YES
+targets:
+  Mensola:
+    type: application
+    platform: macOS
+    sources: [Sources, { path: Resources, excludes: [Info.plist, Mensola.entitlements] }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mensola.shelf
+        PRODUCT_NAME: Mensola
+        INFOPLIST_FILE: Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Resources/Mensola.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+      configs:
+        Release: { CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO }
+  # The logic is compiled straight into the test bundle, so tests never launch the app.
+  MensolaTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Sources/Core]
+    settings:
+      base: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: app.mensola.shelf.tests }
+schemes:
+  Mensola:
+    build: { targets: { Mensola: all } }
+    test: { targets: [MensolaTests] }

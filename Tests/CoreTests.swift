@@ -1,0 +1,171 @@
+import XCTest
+
+final class CoreTests: XCTestCase {
+    func folder() -> URL { let u = FileManager.default.temporaryDirectory.appendingPathComponent("m-" + UUID().uuidString); try! FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }
+
+    func testCalculator() throws {
+        for (s, v) in [("2+3*4", 14), ("(120+35)*1.22", 189.1), ("-2^2", -4), ("2^3^2", 512), ("10%*50", 5), ("1,5+1", 2.5), ("0.1+0.2", 0.3), ("2e3", 2000), ("6÷2×3", 9)] { XCTAssertEqual(try Calculator.run(s), v, s) }
+        for s in ["2+", "1/0", "alert(1)", "(2", "", ".", String(repeating: "(", count: 5000)] { XCTAssertThrowsError(try Calculator.run(s), s) }
+    }
+    func testUnits() { XCTAssertEqual(Units.convert("Temperature", 212, "°F", "°C")!, 100, accuracy: 1e-9); XCTAssertEqual(Units.convert("Length", 1, "mi", "km")!, 1.609344, accuracy: 1e-12); XCTAssertNil(Units.convert("Length", 1, "kg", "m")) }
+    func testJSONPath() throws {
+        let j = try JSONDecoder().decode(JSON.self, from: Data(#"{"a":[{"b":"12.5"}],"t":true}"#.utf8))
+        XCTAssertEqual(try j.pick("a[0].b"), 12.5); XCTAssertThrowsError(try j.pick("x.y")); XCTAssertThrowsError(try j.pick("a[7].b")); XCTAssertThrowsError(try j.pick("t")); XCTAssertThrowsError(try j.pick(""))
+    }
+
+    // MARK: Saved data
+
+    static let old = #"""
+    {"version":1,"theme":"dark","size":1,"edge":"left","align":"center","display":"primary","autohide":false,"active":"p1","profiles":[
+     {"id":"p1","name":"Everyday","widgets":[{"id":"w1","type":"clock","cfg":{"zones":["Asia/Tokyo"]}},{"id":"w2","type":"something-new","cfg":{"deep":{"x":[1,true,null]}}},{"id":"w3","type":"todos","size":"wide","cfg":{}}]}],
+     "data":{"usage":{"2026-12-24":{"/A.app":60}},"todos":[{"id":"t1","text":"Milk","done":false}],"note":"hi","files":["/a"],"colors":[],"focus":{"minutes":25,"left":900,"running":false,"endsAt":1766700000123,"done":2,"day":"2026-12-24"},"water":{"goal":8,"glasses":3,"every":0,"day":"2026-12-24","last":0}}}
+    """#
+    func testImportsOldFileAndLeavesItAlone() throws {
+        let f = folder(), old = f.appendingPathComponent("mensola.json"); try Data(Self.old.utf8).write(to: old)
+        let s = Store(folder: f)
+        XCTAssertEqual(s.state.theme, "dark"); XCTAssertEqual(s.state.edge, .left); XCTAssertTrue(s.state.fullscreenHide, "a missing setting reads as on")
+        XCTAssertEqual(s.state.data.todos.map(\.text), ["Milk"]); XCTAssertEqual(s.state.data.focus.endsAt, 1766700000123)
+        s.update { $0.data.note = "changed" }; s.flush()
+        XCTAssertEqual(try String(contentsOf: old, encoding: .utf8), Self.old)
+        try Data("{}".utf8).write(to: old) // imported once: later edits to the old file change nothing
+        let r = Store(folder: f); XCTAssertEqual(r.state.data.note, "changed"); XCTAssertEqual(r.widget("w2")?.cfg["deep"]["x"], .array([.number(1), .bool(true), .null])); XCTAssertEqual(r.state, s.state)
+    }
+    func testDamagedFileIsKept() throws {
+        let f = folder(); try Data("{bad".utf8).write(to: f.appendingPathComponent("state.json"))
+        XCTAssertFalse(Store(folder: f).state.profiles.isEmpty); XCTAssertTrue(FileManager.default.fileExists(atPath: f.appendingPathComponent("state.json.damaged").path))
+    }
+    func testOneBadFieldDoesNotLoseTheRest() throws {
+        let s = try JSONDecoder().decode(AppState.self, from: Data(#"{"theme":5,"edge":"middle","profiles":[{"id":"a","name":"A","widgets":[{"nope":1},{"id":"w","type":"clock"}]}],"data":{"todos":"x","note":"keep"}}"#.utf8))
+        XCTAssertEqual(s.theme, "system"); XCTAssertEqual(s.edge, .bottom); XCTAssertEqual(s.profile.widgets.map(\.id), ["w"]); XCTAssertEqual(s.data.note, "keep"); XCTAssertEqual(s.active, "a")
+    }
+    func testArrange() throws {
+        let f = folder(); try Data(Self.old.utf8).write(to: f.appendingPathComponent("mensola.json")); let s = Store(folder: f), ids = { s.profile.widgets.map(\.id) }
+        s.arrange("w1", beside: "w3", after: true); XCTAssertEqual(ids(), ["w2", "w3", "w1"]); s.arrange("w1", beside: "w2", after: false); XCTAssertEqual(ids(), ["w1", "w2", "w3"])
+        s.arrange("w1", beside: "gone", after: true); XCTAssertEqual(ids(), ["w1", "w2", "w3"]); s.flush(); XCTAssertEqual(Store(folder: f).profile.widgets.map(\.id), ["w1", "w2", "w3"])
+        s.deleteProfile("p1"); XCTAssertEqual(s.state.profiles.count, 1, "the last profile stays")
+    }
+    func testUsage() {
+        var u = Usage.add(["2026-12-10": ["/A.app": 500], "2026-12-24": ["/A.app": 60]], day: "2026-12-25", ["/A.app": 5, "/B.app": 10])
+        XCTAssertEqual(u, ["2026-12-24": ["/A.app": 60], "2026-12-25": ["/A.app": 5, "/B.app": 10]]); XCTAssertEqual(Usage.ranked(u).map(\.path), ["/A.app", "/B.app"])
+        u = Usage.add(u, day: "2026-12-25", ["/B.app": 5]); XCTAssertEqual(u["2026-12-25"]?["/B.app"], 15)
+        XCTAssertEqual(Set(Usage.add(u, day: "2026-12-31", [:]).keys), ["2026-12-25", "2026-12-31"]); XCTAssertEqual(Set(Usage.add(u, day: "2027-1-1", [:]).keys), ["2027-1-1"])
+    }
+    func testWaterReminder() {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; let noon = c.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 12))!
+        var w = Water(); XCTAssertFalse(w.reminderDue(noon, calendar: c)); w.every = 60; w.last = noon.ms - 61 * 60000; XCTAssertTrue(w.reminderDue(noon, calendar: c))
+        XCTAssertFalse(w.reminderDue(noon.addingTimeInterval(9 * 3600), calendar: c)); w.glasses = 8; XCTAssertFalse(w.reminderDue(noon, calendar: c))
+    }
+
+    // MARK: Placement
+
+    func testPlacement() {
+        let room = CGRect(x: 0, y: 70, width: 1000, height: 700), size = CGSize(width: 400, height: 80)
+        XCTAssertEqual(Placement.bar(size, in: room, edge: .bottom, align: .center), CGRect(x: 300, y: 82, width: 400, height: 80))
+        XCTAssertEqual(Placement.bar(size, in: room, edge: .top, align: .end), CGRect(x: 588, y: 678, width: 400, height: 80))
+        XCTAssertEqual(Placement.bar(CGSize(width: 80, height: 300), in: room, edge: .left, align: .start), CGRect(x: 12, y: 458, width: 80, height: 300))
+        XCTAssertEqual(Placement.bar(CGSize(width: 5000, height: 80), in: room, edge: .bottom, align: .center).width, 976)
+        for e in Edge.allCases { for a in Align.allCases { let b = Placement.bar(size, in: room, edge: e, align: a); XCTAssertTrue(room.contains(b))
+            for x in [b.minX, b.maxX - 50] { XCTAssertTrue(room.contains(Placement.card(CGSize(width: 312, height: 300), tile: CGRect(x: x, y: b.minY, width: 50, height: 50), bar: b, in: room, edge: e)), "\(e) \(a)") } } }
+    }
+    func testSlideAwayEdge() {
+        let s = CGRect(x: 0, y: 0, width: 1000, height: 800), b = CGRect(x: 300, y: 82, width: 400, height: 80)
+        XCTAssertTrue(Placement.touches(CGPoint(x: 500, y: 0), bar: b, screen: s, edge: .bottom)); XCTAssertFalse(Placement.touches(CGPoint(x: 100, y: 0), bar: b, screen: s, edge: .bottom)); XCTAssertFalse(Placement.touches(CGPoint(x: 500, y: 40), bar: b, screen: s, edge: .bottom))
+        XCTAssertLessThanOrEqual(Placement.away(b, screen: s, edge: .bottom).maxY, 0)
+    }
+    func testFullScreen() { for (o, v) in [(0, false), (1029, true), (5, false), (10, true), (2, false)] as [(UInt, Bool)] { XCTAssertEqual(FullScreen.isOn(o), v) } }
+    func testSecrets() { XCTAssertTrue(Secret.isMarked(["public.utf8-plain-text", "org.nspasteboard.ConcealedType"])); XCTAssertTrue(Secret.isMarked(nil)); XCTAssertFalse(Secret.isMarked(["public.utf8-plain-text"])) }
+
+    // MARK: Calendar
+
+    func ics(_ events: [String]...) -> String { (["BEGIN:VCALENDAR", "VERSION:2.0"] + events.flatMap { ["BEGIN:VEVENT"] + $0 + ["END:VEVENT"] } + ["END:VCALENDAR"]).joined(separator: "\r\n") }
+    func at(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
+    func testCalendar() {
+        let t = ics(["UID:1", "DTSTART:20260105T090000Z", "DTEND:20260105T093000Z", "RRULE:FREQ=WEEKLY", "SUMMARY:Standup"], ["UID:2", "DTSTART:20260107T120000Z", "DTEND:20260107T130000Z", "SUMMARY:Lunch"], ["UID:3", "DTSTART:20250107T120000Z", "DTEND:20250107T130000Z", "SUMMARY:Old"])
+        let e = ICS.upcoming(t, from: at("2026-01-05T00:00:00Z")); XCTAssertEqual(e.map(\.title), ["Standup", "Lunch", "Standup"]); XCTAssertEqual(e[2].start, at("2026-01-12T09:00:00Z")); XCTAssertEqual(e[0].end.timeIntervalSince(e[0].start), 1800)
+    }
+    func testCalendarExceptions() {
+        let t = ics(["UID:1", "DTSTART;TZID=Europe/Rome:20260105T090000", "DURATION:PT1H", "RRULE:FREQ=DAILY;COUNT=5", "EXDATE;TZID=Europe/Rome:20260106T090000", "SUMMARY:Call\\, long", " er name", "BEGIN:VALARM", "SUMMARY:Alarm", "DURATION:PT5M", "END:VALARM"],
+                    ["UID:1", "RECURRENCE-ID;TZID=Europe/Rome:20260107T090000", "DTSTART;TZID=Europe/Rome:20260107T150000", "DTEND;TZID=Europe/Rome:20260107T160000", "SUMMARY:Moved"], ["UID:1", "RECURRENCE-ID;TZID=Europe/Rome:20260108T090000", "DTSTART;TZID=Europe/Rome:20260108T090000", "STATUS:CANCELLED"])
+        let e = ICS.upcoming(t, from: at("2026-01-05T00:00:00Z"))
+        XCTAssertEqual(e.map(\.title), ["Call, longer name", "Moved", "Call, longer name"]); XCTAssertEqual(e.map(\.start), [at("2026-01-05T08:00:00Z"), at("2026-01-07T14:00:00Z"), at("2026-01-09T08:00:00Z")])
+    }
+    func testCalendarRules() {
+        func starts(_ rule: String, _ start: String, _ from: String, _ days: Int) -> [String] { ICS.upcoming(ics(["UID:1", "DTSTART;TZID=Europe/Rome:" + start, "DURATION:PT1H", "RRULE:" + rule]), from: at(from), days: days).map { ISO8601DateFormatter().string(from: $0.start) } }
+        XCTAssertEqual(starts("FREQ=MONTHLY;BYDAY=-1FR", "20250131T100000", "2026-03-01T00:00:00Z", 60), ["2026-03-27T09:00:00Z", "2026-04-24T08:00:00Z"], "local time holds across the clock change")
+        XCTAssertEqual(starts("FREQ=MONTHLY", "20260131T100000", "2026-02-01T00:00:00Z", 60), ["2026-03-31T08:00:00Z"], "months without a 31st are skipped")
+        XCTAssertEqual(starts("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;UNTIL=20260120T230000Z", "20260106T100000", "2026-01-01T00:00:00Z", 40), ["2026-01-06T09:00:00Z", "2026-01-08T09:00:00Z", "2026-01-20T09:00:00Z"])
+        XCTAssertEqual(starts("FREQ=YEARLY", "20100615T100000", "2026-06-10T00:00:00Z", 14), ["2026-06-15T08:00:00Z"])
+        XCTAssertEqual(starts("FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", "20260130T100000", "2026-02-01T00:00:00Z", 30), ["2026-02-27T09:00:00Z"])
+    }
+    func testAllDay() {
+        let today = Calendar.current.startOfDay(for: at("2026-01-05T12:00:00Z")), c = Calendar.current.dateComponents([.year, .month, .day], from: today), k = String(format: "%04d%02d%02d", c.year!, c.month!, c.day!)
+        let e = ICS.upcoming(ics(["UID:1", "DTSTART;VALUE=DATE:" + k, "SUMMARY:Holiday"]), from: today.addingTimeInterval(3600 * 15)); XCTAssertEqual(e.count, 1); XCTAssertTrue(e[0].allDay); XCTAssertEqual(e[0].start, today)
+    }
+}
+
+// MARK: Supabase, against a stand-in server
+
+final class Vault: SecretStore, @unchecked Sendable { var value: String?; func read() -> String? { value }; func save(_ v: String) { value = v }; func clear() { value = nil } }
+final class FakeServer: URLProtocol {
+    static let lock = NSLock(); static var live = "A1", refreshes = 0, offline = false, seen: [URLRequest] = []
+    override class func canInit(with r: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
+    override func stopLoading() {}
+    override func startLoading() {
+        Self.lock.lock(); defer { Self.lock.unlock() }; Self.seen.append(request)
+        if Self.offline { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
+        let u = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!, q = Dictionary((u.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { a, _ in a }
+        var body = Data(); if let s = request.httpBodyStream { s.open(); var b = [UInt8](repeating: 0, count: 4096); while case let n = s.read(&b, maxLength: 4096), n > 0 { body.append(b, count: n) } }
+        let j = (try? JSONDecoder().decode([String: String].self, from: body)) ?? [:]
+        func send(_ code: Int, _ o: [String: Any] = [:], _ h: [String: String] = [:]) {
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: h)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: o)); client?.urlProtocolDidFinishLoading(self)
+        }
+        func session() { send(200, ["access_token": Self.live, "refresh_token": "R\(Self.refreshes + 1)", "expires_in": 3600]) }
+        guard request.value(forHTTPHeaderField: "apikey") == "pub" else { return send(401, ["message": "Invalid API key"]) }
+        if u.path == "/auth/v1/token" {
+            if q["grant_type"] == "password" { return j["password"] == "right" ? session() : send(400, ["error_code": "invalid_credentials"]) }
+            guard j["refresh_token"] == "R\(Self.refreshes + 1)" else { return send(400, ["msg": "bad refresh"]) }
+            Self.refreshes += 1; Self.live = "A\(Self.refreshes + 1)"; return session()
+        }
+        if u.path == "/auth/v1/logout" { return send(204) }
+        guard request.value(forHTTPHeaderField: "Authorization") == "Bearer " + Self.live else { return send(401) }
+        if u.path.hasSuffix("/nope") { return send(404) }
+        send(200, [:], ["Content-Range": "0-9/" + (u.path.hasSuffix("/leads") ? (q["outcome"] == "is.null" ? "1118" : "1395") : "7")])
+    }
+}
+final class SupabaseTests: XCTestCase {
+    var dir: URL!, vault: Vault!
+    override func setUp() { FakeServer.live = "A1"; FakeServer.refreshes = 0; FakeServer.offline = false; FakeServer.seen = []; dir = FileManager.default.temporaryDirectory.appendingPathComponent("s-" + UUID().uuidString); vault = Vault() }
+    func client() -> SupabaseClient { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [FakeServer.self]; return SupabaseClient(folder: dir, secrets: vault, session: URLSession(configuration: c)) }
+    func signedIn() async throws -> SupabaseClient { let s = client(); _ = try await s.signIn(url: "https://x.test/rest/v1", key: "pub", email: "o@x.it", password: "right"); return s }
+
+    func testAddress() { XCTAssertThrowsError(try SupabaseClient.origin("http://evil.example")); XCTAssertThrowsError(try SupabaseClient.origin("hello")); XCTAssertEqual(try SupabaseClient.origin(" https://abc.supabase.co/rest/v1"), "https://abc.supabase.co") }
+    func testSignInAndCount() async throws {
+        let s = client()
+        do { _ = try await s.signIn(url: "https://x.test", key: "pub", email: "o@x.it", password: "wrong"); XCTFail() } catch { XCTAssertEqual(Problem.say(error), "Wrong email or password") }
+        var on = await s.status().signedIn; XCTAssertFalse(on)
+        on = try await signedIn().status().signedIn; XCTAssertTrue(on)
+        let c = await (try signedIn()).counts([.init(table: "leads"), .init(table: "leads", filters: [.init(column: "outcome", test: "is.null")]), .init(table: "phone-lead"), .init(table: "nope"), .init(table: "bad name")])
+        XCTAssertEqual(c, [Count(n: 1395), Count(n: 1118), Count(n: 7), Count(error: "No table called nope"), Count(error: "That table name does not look right")])
+        let head = FakeServer.seen.last { $0.httpMethod == "HEAD" }; XCTAssertEqual(head?.value(forHTTPHeaderField: "Prefer"), "count=exact")
+        XCTAssertFalse(try String(contentsOf: dir.appendingPathComponent("supabase.json"), encoding: .utf8).contains("right")); XCTAssertEqual(vault.value, "R1")
+    }
+    func testRestartRefreshesOnceAndSavesTheNewToken() async throws {
+        _ = try await signedIn(); let s = client(); let c = await s.counts((0..<8).map { .init(table: "t\($0)") })
+        XCTAssertTrue(c.allSatisfy { $0.n == 7 }); XCTAssertEqual(FakeServer.refreshes, 1); XCTAssertEqual(vault.value, "R2")
+    }
+    func testExpiredOnServerRetriesOnce() async throws {
+        let s = try await signedIn(); FakeServer.live = "REVOKED"; let c = await s.counts((0..<5).map { .init(table: "t\($0)") })
+        XCTAssertTrue(c.allSatisfy { $0.n == 7 }, "\(c)"); XCTAssertEqual(FakeServer.refreshes, 1)
+    }
+    func testOfflineKeepsTheSessionAndABadTokenEndsIt() async throws {
+        _ = try await signedIn(); FakeServer.offline = true; let s = client(); var c = await s.counts([.init(table: "a")]); XCTAssertEqual(c, [Count(error: "No connection")]); XCTAssertEqual(vault.value, "R1")
+        FakeServer.offline = false; FakeServer.refreshes = 5; c = await s.counts([.init(table: "a")]); XCTAssertEqual(c[0].error, "Signed out. Sign in again in Settings"); XCTAssertNil(vault.value)
+    }
+    func testSignOut() async throws { let s = try await signedIn(); let st = await s.signOut(); XCTAssertFalse(st.signedIn); XCTAssertNil(vault.value) }
+    func testParkitoQueries() {
+        let g = Parkito.groups(); XCTAssertEqual(g.map(\.rows.count), [6, 7]); XCTAssertEqual(g[0].rows[1].query, CountQuery(table: "pkt_support_tickets", filters: [.init(column: "status", test: "eq.open"), .init(column: "priority", test: "in.(critical,high)")]))
+        XCTAssertEqual(g[1].rows[2].query.filters.map(\.column), ["status", "start_datetime", "start_datetime"])
+    }
+}
