@@ -25,6 +25,7 @@ final class CoreTests: XCTestCase {
         let s = Store(folder: f)
         XCTAssertEqual(s.state.theme, "dark"); XCTAssertEqual(s.state.edge, .left); XCTAssertTrue(s.state.fullscreenHide, "a missing setting reads as on")
         XCTAssertEqual(s.state.data.todos.map(\.text), ["Milk"]); XCTAssertEqual(s.state.data.focus.endsAt, 1766700000123)
+        XCTAssertEqual(Store(folder: f).state, s.state); XCTAssertTrue(FileManager.default.fileExists(atPath: f.appendingPathComponent("state.json").path), "saved at once")
         s.update { $0.data.note = "changed" }; s.flush()
         XCTAssertEqual(try String(contentsOf: old, encoding: .utf8), Self.old)
         try Data("{}".utf8).write(to: old) // imported once: later edits to the old file change nothing

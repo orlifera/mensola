@@ -14,7 +14,9 @@ import Observation
     init(folder: URL) {
         self.folder = folder
         let own = folder.appendingPathComponent("state.json"), old = folder.appendingPathComponent("mensola.json")
-        state = Store.read(own) ?? Store.read(old) ?? AppState()
+        let saved = Store.read(own)
+        state = saved ?? Store.read(old) ?? AppState()
+        if saved == nil { flush() } // an import counts from the first start, not from the first change
     }
     private static func read(_ url: URL) -> AppState? {
         guard let d = try? Data(contentsOf: url) else { return nil }
