@@ -51,7 +51,7 @@ private struct WidgetsPage: View {
                         HStack { Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true); Label(info.name, systemImage: info.symbol); Spacer()
                             if !info.noCard { SizePicker(item: w).labelsHidden().frame(width: 110).accessibilityLabel("Size of \(info.name)") }
                             IconButton("xmark", "Remove \(info.name)") { store.remove(w.id) } }
-                            .accessibilityAction(named: "Move earlier") { step(items, w, -1) }.accessibilityAction(named: "Move later") { step(items, w, 1) }
+                            .accessibilityAction(named: "Move earlier") { store.step(w.id, -1) }.accessibilityAction(named: "Move later") { store.step(w.id, 1) }
                     }.onMove { from, to in
                         guard let i = from.first, to != i, to != i + 1 else { return }
                         if to < items.count { store.arrange(items[i].id, beside: items[to].id, after: false) } else { store.arrange(items[i].id, beside: items[items.count - 1].id, after: true) }
@@ -65,7 +65,6 @@ private struct WidgetsPage: View {
             }
         }
     }
-    private func step(_ items: [WidgetItem], _ w: WidgetItem, _ n: Int) { if let i = items.firstIndex(of: w), items.indices.contains(i + n) { store.arrange(w.id, beside: items[i + n].id, after: n > 0) } }
 }
 
 private struct LookPage: View {
@@ -138,7 +137,7 @@ private struct SupabasePage: View {
                 } footer: { Text(s.kept ? "The session is kept in your keychain. Your password is not stored." : "The keychain refused the session, so it lasts until you quit. Your password is not stored.") }
             } else {
                 Section {
-                    TextField("Project address", text: $url, prompt: Text("https://your-project.supabase.co")); TextField("Publishable key", text: $key, prompt: Text("sb_publishable_…")); TextField("Email", text: $email, prompt: Text("you@company.com")).textContentType(.username); SecureField("Password", text: $password).onSubmit(go)
+                    TextField("Project address", text: $url, prompt: Text(verbatim: "https://your-project.supabase.co")); TextField("Publishable key", text: $key, prompt: Text("sb_publishable_…")); TextField("Email", text: $email, prompt: Text(verbatim: "you@company.com")).textContentType(.username); SecureField("Password", text: $password).onSubmit(go)
                     HStack { Button("Sign in", action: go).buttonStyle(.borderedProminent).disabled(busy); if busy { ProgressView().controlSize(.small) }; Text(note).foregroundStyle(.red) }
                 } footer: { Text("The Supabase and Parkito widgets read your project with your own login, so they only show what your account may see. The address and key are in the Supabase dashboard under Project Settings, API.") }
             }

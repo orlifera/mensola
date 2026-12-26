@@ -174,7 +174,7 @@ private struct CalculatorCard: View {
         let answer = try? Calculator.run(sum), names = kind == "Currency" ? rates.keys.sorted { ($0 == "EUR" ? "" : $0) < ($1 == "EUR" ? "" : $1) } : Units.names(kind)
         Card {
             HugeText(sum.trimmingCharacters(in: .whitespaces).isEmpty ? "0" : (answer.map { Fmt.number($0, digits: 8) } ?? "…") + (copied ? " copied" : ""))
-            TextField("Sum", text: $sum, prompt: Text("(120 + 35) * 1.22")).textFieldStyle(.roundedBorder).focused($typing).onAppear { typing = true }
+            TextField("Sum", text: $sum, prompt: Text("(120 + 35) * 1.22")).textFieldStyle(.roundedBorder).focused($typing)
                 .onChange(of: sum) { copied = false; if let v = try? Calculator.run(sum) { CalculatorAnswer.shared.text = Fmt.short(v) } }
                 .onSubmit { if let answer { copyText(answer == answer.rounded() && abs(answer) < 1e15 ? String(Int(answer)) : String(answer)); copied = true }; typing = true }
             Hint("Return copies the result."); Divider()

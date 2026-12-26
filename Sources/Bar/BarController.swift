@@ -9,11 +9,22 @@ final class FloatingPanel: NSPanel {
         self.takesKeys = takesKeys
         super.init(contentRect: CGRect(x: 0, y: 0, width: 400, height: 90), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .floating; isFloatingPanel = true; hidesOnDeactivate = false; becomesKeyOnlyIfNeeded = !takesKeys
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        joinSpaces()
         backgroundColor = .clear; isOpaque = false; hasShadow = false; isReleasedWhenClosed = false; animationBehavior = .none; isMovable = false
         blur.material = .popover; blur.blendingMode = .behindWindow; blur.state = .active; contentView = blur
     }
+    /// On every Space. macOS keeps `.fullScreenNone` windows off full screen Spaces by itself.
+    func joinSpaces() {
+        let b: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, store.state.fullscreenHide ? .fullScreenNone : .fullScreenAuxiliary]
+        if collectionBehavior != b { collectionBehavior = b }
+    }
     override var canBecomeKey: Bool { takesKeys }
+    /// Makes the right-click menu for a point in the window.
+    var makeMenu: ((CGPoint) -> NSMenu)?
+    override func sendEvent(_ e: NSEvent) {
+        guard let makeMenu, let v = contentView, e.type == .rightMouseDown || e.type == .leftMouseDown && e.modifierFlags.contains(.control) else { super.sendEvent(e); return }
+        Shelf.shared.hold += 1; NSMenu.popUpContextMenu(makeMenu(e.locationInWindow), with: e, for: v); Shelf.shared.hold -= 1; Shelf.shared.pointerMoved()
+    }
     override var canBecomeMain: Bool { false }
     override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 
@@ -41,7 +52,13 @@ private final class FirstClickView<V: View>: NSHostingView<V> { override func ac
     @ObservationIgnored private var leaving: Timer?
     @ObservationIgnored private var onScreen = false
 
-    init(display: CGDirectDisplayID) { self.display = display; panel.setAccessibilityLabel("Mensola"); panel.host(BarView(bar: self)); place() }
+    init(display: CGDirectDisplayID) { self.display = display; panel.setAccessibilityLabel("Mensola"); panel.host(BarView(bar: self))
+        panel.makeMenu = { [weak self] p in
+            guard let self else { return NSMenu() }; self.closeCard()
+            let q = CGPoint(x: p.x, y: self.panel.frame.height - p.y); return BarMenu.make(for: store.drawn.first { self.tiles[$0]?.contains(q) == true })
+        }
+        place()
+    }
     func destroy() { closeCard(); leaving?.invalidate(); panel.orderOut(nil) }
 
     var screen: NSScreen? { NSScreen.screens.first { $0.id == display } }
@@ -56,6 +73,7 @@ private final class FirstClickView<V: View>: NSHostingView<V> { override func ac
     }
     func apply() {
         guard size.width > 0, let home, let screen else { return }
+        panel.joinSpaces()
         let show = !Shelf.shared.hidden && !away; guard show != onScreen else { return }; onScreen = show
         if !show { closeCard() }
         let off = Placement.away(home, screen: screen.frame, edge: store.state.edge), slide = store.state.autohide && !Shelf.shared.hidden && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

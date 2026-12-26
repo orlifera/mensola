@@ -25,18 +25,9 @@ struct BarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(RoundedRectangle(cornerRadius: Theme.barRadius * k, style: .circular).strokeBorder(.primary.opacity(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 0.6 : 0.14)).allowsHitTesting(false))
         .contentShape(Rectangle()).onTapGesture { bar.closeCard() }
-        .contextMenu { BarMenu() }
         .environment(\.locale, Fmt.locale)
     }
 }
-private struct BarMenu: View {
-    var body: some View {
-        Button("Add widgets…") { SettingsWindow.show() }
-        Button("Hide bar") { Shelf.shared.toggle() }
-        Button("Quit Mensola") { NSApp.terminate(nil) }
-    }
-}
-
 struct TileView: View {
     let item: WidgetItem, bar: BarController
     @Environment(\.colorScheme) private var scheme
@@ -64,13 +55,15 @@ struct TileView: View {
             if let after { Capsule().fill(Color.accentColor).frame(width: side ? nil : 3, height: side ? 3 : nil).offset(x: side ? 0 : (after ? 4.5 : -4.5) * k, y: side ? (after ? 4.5 : -4.5) * k : 0) }
         }
         .onHover { hover = $0 }
-        .onTapGesture { bar.toggleCard(item.id) }
-        .contextMenu { TileMenu(item: item, noCard: info.noCard); Divider(); BarMenu() }
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { bar.tiles[item.id] = $0; size = $0.size }
         .onDrag { TileDrop.dragging = item.id; bar.closeCard()
             let p = NSItemProvider(); let d = Data(item.id.utf8); p.registerDataRepresentation(forTypeIdentifier: UTType.tile.identifier, visibility: .ownProcess) { $0(d, nil); return nil }; return p }
         .onDrop(of: [.tile, .fileURL], delegate: TileDrop(item: item, info: info, side: side, size: size, after: $after, fileOver: $fileOver))
+        .onTapGesture { bar.toggleCard(item.id) }
         .help(info.bare(item) ? "" : info.name)
+        .accessibilityAction(named: "Move back") { store.step(item.id, -1) }
+        .accessibilityAction(named: "Move forward") { store.step(item.id, 1) }
+        .accessibilityAction(named: "Remove from bar") { store.remove(item.id) }
     }
 
     @ViewBuilder private func face(_ info: WidgetInfo, _ look: TileLook, _ bare: Bool, _ now: Date) -> some View {
@@ -100,17 +93,6 @@ struct TileView: View {
             if info.hasControls { tile.accessibilityElement(children: .contain).accessibilityAction(named: "Open") { bar.toggleCard(item.id) } }
             else { tile.accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction { bar.toggleCard(item.id) } }
         }
-    }
-}
-private struct TileMenu: View {
-    let item: WidgetItem, noCard: Bool
-    var body: some View {
-        // Neighbours among the tiles that are drawn.
-        let ids = store.profile.widgets.filter { Widgets.info($0.type) != nil }.map(\.id), i = ids.firstIndex(of: item.id) ?? 0
-        Button("Move back") { store.arrange(item.id, beside: ids[i - 1], after: false) }.disabled(i == 0)
-        Button("Move forward") { store.arrange(item.id, beside: ids[i + 1], after: true) }.disabled(i >= ids.count - 1)
-        if !noCard { SizePicker(item: item).pickerStyle(.menu) }
-        Button("Remove from bar") { Shelf.shared.bars.values.forEach { $0.closeCard() }; store.remove(item.id) }
     }
 }
 struct SizePicker: View {

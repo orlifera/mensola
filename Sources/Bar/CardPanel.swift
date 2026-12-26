@@ -26,7 +26,17 @@ import SwiftUI
     }
     private func resized(_ h: CGFloat) {
         guard h > 0, h != height else { return }
-        let first = height == 0; height = h; place(); if first { panel.makeKeyAndOrderFront(nil) }
+        let first = height == 0; height = h; place(); if first { panel.makeKeyAndOrderFront(nil); DispatchQueue.main.async { [weak self] in self?.focusFirstField() } }
+    }
+    /// Puts the cursor in the first text field. SwiftUI's own focus is set too early, before the panel can take keys.
+    private func focusFirstField() {
+        func find(_ v: NSView) -> NSView? {
+            if let t = v as? NSTextField, t.isEditable, !t.isHidden { return t }
+            if let t = v as? NSTextView, t.isEditable { return t }
+            for s in v.subviews { if let f = find(s) { return f } }
+            return nil
+        }
+        if let v = panel.contentView.flatMap(find) { panel.makeFirstResponder(v) }
     }
     func place() {
         guard height > 0, let bar, let s = bar.screen else { return }

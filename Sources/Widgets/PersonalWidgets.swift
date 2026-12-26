@@ -11,7 +11,7 @@ private struct TodoCard: View {
     var body: some View {
         let all = store.state.data.todos
         Card {
-            TextField("New task", text: $text, prompt: Text("Add a task and press Return")).textFieldStyle(.roundedBorder).focused($typing).onAppear { typing = true }
+            TextField("New task", text: $text, prompt: Text("Add a task and press Return")).textFieldStyle(.roundedBorder).focused($typing)
                 .onSubmit { let t = text.trimmingCharacters(in: .whitespacesAndNewlines); if !t.isEmpty { store.update { $0.data.todos.append(Todo(t)) }; text = "" }; typing = true }
             ForEach(all.filter { !$0.done } + all.filter(\.done)) { t in
                 HStack(alignment: .firstTextBaseline) {
@@ -34,7 +34,7 @@ private struct NoteCard: View {
     @FocusState private var typing: Bool
     var body: some View {
         TextEditor(text: Binding(get: { store.state.data.note }, set: { v in store.update { $0.data.note = v } })).font(.system(size: 13)).scrollContentBackground(.hidden).padding(6).frame(height: 230)
-            .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8)).focused($typing).onAppear { typing = true }.accessibilityLabel("Note")
+            .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8)).focused($typing).accessibilityLabel("Note")
             .overlay(alignment: .topLeading) { if store.state.data.note.isEmpty { Text("Write anything. It saves as you type.").foregroundStyle(.secondary).padding(.leading, 11).padding(.top, 6).allowsHitTesting(false).accessibilityHidden(true) } }
     }
 }
@@ -50,7 +50,7 @@ private struct FocusCard: View {
         let f = store.state.data.focus
         Card {
             HugeText(Fmt.clock(f.remaining(now))); Hint(f.done == 1 ? "1 session finished today" : "\(f.done) sessions finished today")
-            Picker("Length in minutes", selection: Binding(get: { f.minutes }, set: { m in store.update { $0.data.focus.minutes = m; $0.data.focus.left = m * 60; $0.data.focus.running = false } })) { ForEach([5, 15, 25, 45, 60], id: \.self) { Text("\($0) min").tag($0) } }.pickerStyle(.segmented).labelsHidden()
+            Picker("Minutes", selection: Binding(get: { f.minutes }, set: { m in store.update { $0.data.focus.minutes = m; $0.data.focus.left = m * 60; $0.data.focus.running = false } })) { ForEach([5, 15, 25, 45, 60], id: \.self) { Text("\($0)").accessibilityLabel("\($0) minutes").tag($0) } }.pickerStyle(.segmented)
             HStack {
                 Button(f.running ? "Pause" : f.left < f.minutes * 60 ? "Resume" : "Start") {
                     if !f.running { Notify.ask() }
@@ -92,7 +92,7 @@ private struct CountdownCard: View {
     var body: some View {
         Card {
             Text("What is it?"); TextField("What is it?", text: Binding(get: { item.cfg["label"].string ?? "" }, set: { store.set(item.id, ["label": .string($0)]) }), prompt: Text("Launch")).textFieldStyle(.roundedBorder).labelsHidden()
-            DatePicker("Date", selection: Binding(get: { item.cfg["date"].string.flatMap(Day.date) ?? .now }, set: { store.set(item.id, ["date": .string(Fmt.date($0, "yyyy-MM-dd"))]) }), displayedComponents: .date).datePickerStyle(.graphical)
+            DatePicker("Date", selection: Binding(get: { item.cfg["date"].string.flatMap(Day.date) ?? .now }, set: { store.set(item.id, ["date": .string(Fmt.date($0, "yyyy-MM-dd"))]) }), displayedComponents: .date).datePickerStyle(.graphical).labelsHidden().frame(maxWidth: .infinity)
         }
     }
 }
