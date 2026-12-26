@@ -10,7 +10,9 @@ xcodebuild -project Mensola.xcodeproj -scheme Mensola -configuration Release -de
   ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO ${VERSION:+MARKETING_VERSION="$VERSION"} -quiet build
 APP=dist/Mensola.app
 ditto build/Build/Products/Release/Mensola.app "$APP"
-codesign --force --options runtime --entitlements Resources/Mensola.entitlements --sign - "$APP"
+# Ad-hoc unless MENSOLA_SIGN names a certificate (scripts/install.sh does that for this Mac only).
+SIGN="${MENSOLA_SIGN:--}"; STAMP=(); [ "$SIGN" = - ] || STAMP=(--timestamp)
+codesign --force --options runtime --entitlements Resources/Mensola.entitlements ${STAMP[@]+"${STAMP[@]}"} --sign "$SIGN" "$APP"
 codesign --verify --deep --strict "$APP"
 codesign -d --entitlements - "$APP" 2>/dev/null | grep -q apple-events || { echo "The apple-events entitlement is missing"; exit 1; }
 [ "$(lipo -archs "$APP/Contents/MacOS/Mensola" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ] || { echo "Not a universal build"; exit 1; }

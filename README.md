@@ -44,6 +44,7 @@ macOS has no way for an app to reserve screen space. If you use Rectangle, Setti
     xcodegen                     # makes Mensola.xcodeproj, which is not in git
     open Mensola.xcodeproj
     ./scripts/build.sh           # universal release build and zips in ./dist
+    ./scripts/install.sh         # build and install on this Mac, signed with your own certificate if you have one
 
 Set `MENSOLA_DATA=/some/folder` to run against other data than your own. Debug builds then also accept commands from scripts, see `Sources/App/DebugDriver.swift`.
 
