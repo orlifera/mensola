@@ -82,6 +82,7 @@ private struct PositionPage: View {
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var note = ""
     @State private var rectangle = ""
+    @State private var gap = 0
     var body: some View {
         Form {
             Section {
@@ -102,30 +103,62 @@ private struct PositionPage: View {
                 if !note.isEmpty { Text(note).foregroundStyle(.secondary) }
             }
             Section {
-                if Rectangle_.installed { HStack { Button("Leave room in Rectangle") { rectangle = Rectangle_.reserve() }; Button("Undo") { rectangle = Rectangle_.clear() } }; if !rectangle.isEmpty { Text(rectangle).foregroundStyle(.secondary) } }
+                if Rectangle_.installed {
+                    LabeledContent(store.state.edge.isSide ? "Width to leave" : "Height to leave") {
+                        HStack(spacing: 6) {
+                            TextField("Points", value: $gap, format: .number.grouping(.never)).labelsHidden().multilineTextAlignment(.trailing).textFieldStyle(.roundedBorder).frame(width: 60).onSubmit { apply() }
+                            Stepper("Points", value: $gap, in: Rectangle_.range).labelsHidden(); Text("points").foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack {
+                        Button("Set and restart Rectangle") { apply() }
+                        Button("Fit the bar") { gap = Rectangle_.fitting }
+                        Button("Undo") { rectangle = Rectangle_.clear(); gap = Rectangle_.current ?? Rectangle_.fitting }
+                    }
+                    if !rectangle.isEmpty { Text(rectangle).foregroundStyle(.secondary) }
+                }
                 else { Text("macOS does not let an app reserve screen space, so maximised windows can sit under the bar. If you use Rectangle to arrange windows, Mensola can set a matching gap here.").foregroundStyle(.secondary) }
-            } header: { Text("Room for the bar") } footer: { if Rectangle_.installed { Text("Rectangle then keeps the windows it arranges clear of the bar.") } }
+            } header: { Text("Room for the bar") } footer: { if Rectangle_.installed { Text("Rectangle keeps the windows it arranges this far from the bar's screen edge. Fit the bar suggests a number for its size.") } }
         }
+        .onAppear { gap = Rectangle_.current ?? Rectangle_.fitting }
+        .onChange(of: store.state.edge) { rectangle = ""; gap = Rectangle_.current ?? Rectangle_.fitting }
     }
+    private func apply() { rectangle = Rectangle_.leave(gap); gap = Rectangle_.current ?? 0 }
 }
-/// The window manager Rectangle has a gap setting for each screen edge. Changed only when asked.
+/// The window manager Rectangle has a gap setting for each screen edge, read when it opens. Changed only when asked.
 @MainActor private enum Rectangle_ {
-    static let id = "com.knollsoft.Rectangle"
-    static var installed: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil }
-    private static var gaps: UserDefaults? { UserDefaults(suiteName: id) }
+    static let app = "com.knollsoft.Rectangle", range = 0...600
+    /// Runs on test data leave the real Rectangle alone.
+    private static let test = customData != nil
+    private static let before = test ? "rectangleBeforeTest" : "rectangleBefore"
+    private static var gaps: UserDefaults? { UserDefaults(suiteName: test ? "app.mensola.rectangle-test" : app) }
+    static var installed: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) != nil }
     private static func key(_ e: Edge) -> String { "screenEdgeGap" + e.rawValue.capitalized }
+    /// The gap Rectangle has now on the bar's edge, or nil without one.
+    static var current: Int? { let n = gaps?.integer(forKey: key(store.state.edge)) ?? 0; return n > 0 ? n : nil }
+    /// The bar's thickness on this edge (see `BarView`) with its margin on both sides.
+    static var fitting: Int { Int(((store.state.edge.isSide ? 112 : 78) * store.state.size + Placement.margin * 2).rounded(.up)) }
     /// Changes only the edge the bar is on, and remembers what was there.
-    static func reserve() -> String {
-        guard let b = Shelf.shared.bars.values.first else { return "Show the bar first." }
-        _ = clear()
-        let e = store.state.edge, n = Int((e.isSide ? b.panel.frame.width : b.panel.frame.height) + Placement.margin * 2)
-        UserDefaults.standard.set([e.rawValue: gaps?.integer(forKey: key(e)) ?? 0], forKey: "rectangleBefore"); gaps?.set(n, forKey: key(e))
-        return "Set to \(n) points. Quit and reopen Rectangle to use it."
+    static func leave(_ wanted: Int) -> String {
+        putBack()
+        let e = store.state.edge, n = min(range.upperBound, max(range.lowerBound, wanted))
+        UserDefaults.standard.set([e.rawValue: gaps?.integer(forKey: key(e)) ?? 0], forKey: before); gaps?.set(n, forKey: key(e))
+        restart(); return "Set to \(n) points. Arrange a window again to see it."
     }
-    static func clear() -> String {
-        guard let before = UserDefaults.standard.dictionary(forKey: "rectangleBefore") as? [String: Int] else { return "Mensola has not changed anything in Rectangle." }
-        for (k, v) in before { if let e = Edge(rawValue: k) { gaps?.set(v, forKey: key(e)) } }
-        UserDefaults.standard.removeObject(forKey: "rectangleBefore"); return "Rectangle has its earlier gap back. Quit and reopen it to use it."
+    static func clear() -> String { guard putBack() else { return "Mensola has not changed anything in Rectangle." }; restart(); return "Rectangle has its earlier gap back." }
+    @discardableResult private static func putBack() -> Bool {
+        guard let old = UserDefaults.standard.dictionary(forKey: before) as? [String: Int] else { return false }
+        for (k, v) in old { if let e = Edge(rawValue: k) { gaps?.set(v, forKey: key(e)) } }
+        UserDefaults.standard.removeObject(forKey: before); return true
+    }
+    private static func restart() {
+        guard !test, let running = NSRunningApplication.runningApplications(withBundleIdentifier: app).first, let url = running.bundleURL else { return }
+        running.terminate()
+        Task { @MainActor in
+            for _ in 0..<50 where !running.isTerminated { try? await Task.sleep(for: .milliseconds(100)) }
+            guard running.isTerminated else { return }
+            let c = NSWorkspace.OpenConfiguration(); c.activates = false; _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: c)
+        }
     }
 }
 
