@@ -4,11 +4,16 @@ struct CalendarEvent: Equatable, Hashable { var title: String, start: Date, end:
 
 /// Reads iCalendar text and lists what is coming up, with repeating events expanded.
 enum ICS {
+    private static let longest: TimeInterval = 3660 * 86400
     private struct Line { var name: String, params: [String: String], value: String }
     private struct Raw {
         var uid = "", title = "Untitled", start: Date?, end: Date?, duration: TimeInterval?, allDay = false, zone = TimeZone.current
         var rule: String?, skip: Set<Date> = [], extra: [Date] = [], replaces: Date?, cancelled = false
-        var length: TimeInterval { if let e = end, let s = start { return max(0, e.timeIntervalSince(s)) }; return duration ?? (allDay ? 86400 : 0) }
+        /// Calendar files come from the network, so lengths are capped before any arithmetic.
+        var length: TimeInterval {
+            if let e = end, let s = start { return min(ICS.longest, max(0, e.timeIntervalSince(s))) }
+            return min(ICS.longest, duration ?? (allDay ? 86400 : 0))
+        }
     }
 
     static func upcoming(_ text: String, from: Date = .now, days: Int = 14, limit: Int = 40) -> [CalendarEvent] {
@@ -27,7 +32,7 @@ enum ICS {
             for d in starts {
                 // An all-day event keeps its length in days when the clocks change.
                 var cal = Calendar(identifier: .gregorian); cal.timeZone = r.zone
-                let e = r.allDay ? cal.date(byAdding: .day, value: max(1, Int((len / 86400).rounded())), to: d)! : d.addingTimeInterval(len)
+                guard let e = r.allDay ? cal.date(byAdding: .day, value: max(1, Int((len / 86400).rounded())), to: d) : d.addingTimeInterval(len) else { continue }
                 if (r.allDay ? e > from : e >= from) && d < to { out.append(CalendarEvent(title: r.title, start: d, end: e, allDay: r.allDay)) }
             }
         }
@@ -54,7 +59,7 @@ enum ICS {
             case "DTEND": cur!.end = date(p.value, p.params)?.date
             case "RECURRENCE-ID": cur!.replaces = date(p.value, p.params)?.date
             case "EXDATE": for v in p.value.split(separator: ",") { if let d = date(String(v), p.params) { cur!.skip.insert(d.date) } }
-            case "RDATE": for v in p.value.split(separator: ",") { if let d = date(String(v.split(separator: "/")[0]), p.params) { cur!.extra.append(d.date) } }
+            case "RDATE": for v in p.value.split(separator: ",") { if let day = v.split(separator: "/").first, let d = date(String(day), p.params) { cur!.extra.append(d.date) } }
             default: break
             }
         }
@@ -80,7 +85,7 @@ enum ICS {
     }
     private static func duration(_ s: String) -> TimeInterval {
         var total = 0.0, n = ""
-        for c in s { if c.isNumber { n.append(c) } else { total += (Double(n) ?? 0) * (["W": 604800, "D": 86400, "H": 3600, "M": 60, "S": 1][String(c)] ?? 0); n = "" } }
+        for c in s { if c.isASCII, c.isNumber { if n.count < 9 { n.append(c) } } else { total += (Double(n) ?? 0) * (["W": 604800, "D": 86400, "H": 3600, "M": 60, "S": 1][String(c)] ?? 0); n = "" } }
         return total
     }
     private static func date(_ v: String, _ params: [String: String]) -> (date: Date, allDay: Bool, zone: TimeZone)? {
@@ -107,12 +112,12 @@ enum ICS {
         guard let freq = r["FREQ"], ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].contains(freq) else { return nil }
         let names = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
         var cal = Calendar(identifier: .gregorian); cal.timeZone = zone; cal.firstWeekday = (names.firstIndex(of: r["WKST"] ?? "MO") ?? 1) + 1
-        let step = max(1, Int(r["INTERVAL"] ?? "") ?? 1), count = r["COUNT"].flatMap { Int($0) }
+        let step = min(1000, max(1, Int(r["INTERVAL"] ?? "") ?? 1)), count = r["COUNT"].flatMap { Int($0) }
         var until = to
         if let u = r["UNTIL"], let d = date(u, zone == .current ? [:] : ["TZID": zone.identifier]) { until = min(to, d.allDay ? cal.date(byAdding: .day, value: 1, to: d.date)!.addingTimeInterval(-1) : d.date) }
-        func ints(_ k: String) -> [Int] { (r[k] ?? "").split(separator: ",").compactMap { Int($0) } }
-        let months = ints("BYMONTH"), monthDays = ints("BYMONTHDAY"), positions = ints("BYSETPOS")
-        let weekdays: [(nth: Int, day: Int)] = (r["BYDAY"] ?? "").split(separator: ",").compactMap { p in names.firstIndex(of: String(p.suffix(2))).map { (Int(p.dropLast(2)) ?? 0, $0 + 1) } }
+        func ints(_ k: String) -> [Int] { (r[k] ?? "").split(separator: ",").compactMap { Int($0) }.filter { abs($0.clamped(to: -1000...1000)) <= 366 } }
+        let months = ints("BYMONTH").filter { (1...12).contains($0) }, monthDays = ints("BYMONTHDAY"), positions = ints("BYSETPOS")
+        let weekdays: [(nth: Int, day: Int)] = (r["BYDAY"] ?? "").split(separator: ",").compactMap { p in names.firstIndex(of: String(p.suffix(2))).map { ((Int(p.dropLast(2)) ?? 0).clamped(to: -60...60), $0 + 1) } }
         let time = cal.dateComponents([.hour, .minute, .second], from: start), first = cal.dateComponents([.year, .month, .day, .weekday], from: start)
 
         func matches(_ days: [Date], nthWithin: Bool) -> [Date] { // days: a whole month or year
@@ -167,3 +172,4 @@ enum ICS {
     }
 }
 extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
+extension Comparable { func clamped(to r: ClosedRange<Self>) -> Self { min(max(self, r.lowerBound), r.upperBound) } }

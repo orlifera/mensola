@@ -97,6 +97,17 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(starts("FREQ=YEARLY", "20100615T100000", "2026-06-10T00:00:00Z", 14), ["2026-06-15T08:00:00Z"])
         XCTAssertEqual(starts("FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", "20260130T100000", "2026-02-01T00:00:00Z", 30), ["2026-02-27T09:00:00Z"])
     }
+    /// A broken or hostile feed must never take the app down.
+    func testCalendarSurvivesNonsense() {
+        let big = "9223372036854775807", from = at("2026-01-05T00:00:00Z")
+        for rule in ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].flatMap({ f in ["INTERVAL=\(big)", "INTERVAL=-5", "BYMONTH=\(big),0,99", "BYMONTHDAY=-\(big),\(big)", "BYDAY=\(big)MO,-\(big)TU,XX", "BYDAY=MO;BYSETPOS=\(big),-\(big),0", "COUNT=-1", "UNTIL=99999999T999999Z", "BYMONTH=;BYDAY="].map { "RRULE:FREQ=\(f);\($0)" } }) {
+            _ = ICS.upcoming(ics(["UID:1", "DTSTART:20260105T090000Z", rule], ["UID:2", "DTSTART;VALUE=DATE:20260105", rule]), from: from)
+        }
+        for l in ["RDATE:/,/", "RDATE:", "EXDATE:,", "DURATION:P\(big)\(big)W", "DURATION:" + String(repeating: "9", count: 400) + "P1D", "DTEND:99991231T235959Z", "DTEND:00000000T000000Z", "SUMMARY", ":", ";=:", "DTSTART:99999999"] {
+            for start in ["DTSTART:20260105T090000Z", "DTSTART;VALUE=DATE:20260105", "DTSTART:99991231T235959Z", "DTSTART:00010101T000000Z"] { _ = ICS.upcoming(ics(["UID:1", start, l]), from: from) }
+        }
+        XCTAssertTrue(ICS.upcoming("BEGIN:VEVENT\nEND:VEVENT\nEND:VEVENT\nBEGIN:", from: from).isEmpty)
+    }
     func testAllDay() {
         let today = Calendar.current.startOfDay(for: at("2026-01-05T12:00:00Z")), c = Calendar.current.dateComponents([.year, .month, .day], from: today), k = String(format: "%04d%02d%02d", c.year!, c.month!, c.day!)
         let e = ICS.upcoming(ics(["UID:1", "DTSTART;VALUE=DATE:" + k, "SUMMARY:Holiday"]), from: today.addingTimeInterval(3600 * 15)); XCTAssertEqual(e.count, 1); XCTAssertTrue(e[0].allDay); XCTAssertEqual(e[0].start, today)
