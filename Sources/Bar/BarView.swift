@@ -80,7 +80,7 @@ struct TileView: View {
             let tile = Group {
                 if look.side { content.padding(.horizontal, 11 * k).padding(.vertical, 8 * k).frame(width: 100 * k, alignment: .leading).frame(minHeight: 56 * k, alignment: .bottomLeading) }
                 else {
-                    ClampWidth(min: look.compact ? 0 : wide ? 150 * k : 74 * k, max: wide ? 260 * k : info.type == "media" ? 250 * k : 155 * k) {
+                    ClampWidth(max: wide ? 260 * k : info.type == "media" ? 250 * k : 155 * k) {
                         content.padding(.horizontal, (look.compact ? 9 : 11) * k).padding(.vertical, 8 * k).frame(maxHeight: .infinity, alignment: look.compact ? .leading : .bottomLeading)
                     }.frame(height: 66 * k)
                 }
@@ -126,12 +126,12 @@ private struct TileDrop: DropDelegate {
     }
 }
 
-/// Takes the width its content wants, within limits, so long text is cut instead of stretching the tile.
+/// Takes only the width its content needs, up to a limit, so long text is cut instead of stretching the tile.
 struct ClampWidth: Layout {
-    var min: CGFloat, max: CGFloat
+    var max: CGFloat
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let ideal = subviews.first?.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height)) ?? .zero
-        return CGSize(width: Swift.min(max, Swift.max(min, ideal.width.rounded(.up))), height: proposal.height ?? ideal.height)
+        return CGSize(width: Swift.min(max, ideal.width.rounded(.up)), height: proposal.height ?? ideal.height)
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { subviews.first?.place(at: b.origin, proposal: ProposedViewSize(b.size)) }
 }
