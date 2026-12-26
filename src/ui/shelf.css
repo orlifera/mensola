@@ -58,3 +58,17 @@ summary{padding:4px 0}
 .t-topapps:has(.apps)::before{content:'';position:absolute;left:-.3em;top:22%;bottom:22%;width:1px;background:var(--edge)}
 .use{display:block;height:4px;margin-top:4px;border-radius:2px;background:linear-gradient(var(--ac) 0 0) 0/var(--v) 100% no-repeat,color-mix(in srgb,var(--ink) 12%,transparent)}
 :is([data-edge=left],[data-edge=right]) .t-topapps::before{display:none}
+/* arranging */
+.tile.drag{opacity:.35}.tile.before{box-shadow:-.4em 0 0 -.1em var(--accent)}.tile.after{box-shadow:.4em 0 0 -.1em var(--accent)}
+:is([data-edge=left],[data-edge=right]) .tile.before{box-shadow:0 -.4em 0 -.1em var(--accent)}:is([data-edge=left],[data-edge=right]) .tile.after{box-shadow:0 .4em 0 -.1em var(--accent)}
+.tile[data-size=compact]{min-width:0;padding:.8em .9em;justify-content:center}.tile[data-size=compact]>small{display:none}
+.tile[data-size=compact] .media{width:auto}.tile[data-size=compact] .media .grow,.tile[data-size=compact] .cover{display:none}
+.tile[data-size=compact] .appb{width:3.8em;height:3.8em}.tile[data-size=compact] .meter{grid-template-columns:2.6em 3em}.tile[data-size=compact] .meter small:last-child{display:none}
+.tile[data-size=wide]{min-width:15em;max-width:26em}.tile[data-size=wide] .appb{width:5.6em;height:5.6em}
+.tile.t-divider{min-width:0;width:.7em;padding:0;background:none;box-shadow:none;cursor:grab}.tile.t-divider:hover{transform:none}
+.tile.t-divider::after{content:'';position:absolute;left:50%;top:16%;bottom:16%;width:1px;background:color-mix(in srgb,var(--ink) 30%,transparent)}
+:is([data-edge=left],[data-edge=right]) .tile.t-divider{width:10em;min-height:0;height:.7em}
+:is([data-edge=left],[data-edge=right]) .tile.t-divider::after{left:16%;right:16%;top:50%;bottom:auto;width:auto;height:1px}
+:is([data-edge=left],[data-edge=right]) .tile[data-size=compact]{min-height:0}
+:is([data-edge=left],[data-edge=right]) .tile[data-size]:not(.t-divider){min-width:0;width:10em;max-width:10em}
+.scroll.tall{max-height:330px}.line.tight{padding:4px 0}#card h4{margin-top:4px;text-transform:none}

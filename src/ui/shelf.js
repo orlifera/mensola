@@ -7,11 +7,27 @@
   const list = () => (ctx.state.profiles.find(p => p.id === ctx.state.active) || ctx.state.profiles[0]).widgets.filter(w => W[w.type]);
   const nodes = new Map();
 
+  // Drag a tile onto another to move it. File drops on a tile still go to that widget.
+  const TILE = 'application/x-mensola-tile'; let dragging = null;
+  const sideways = () => ['left', 'right'].includes(ctx.state.edge);
+  const after = (el, e) => { const r = el.getBoundingClientRect(); return sideways() ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2; };
+  const unmark = el => el.classList.remove('over', 'before', 'after');
   function make(w) {
-    const d = W[w.type], el = h('div', { role: 'button', tabIndex: 0, class: `tile t-${w.type}${d.wide ? ' wide' : ''}${w.type === 'topapps' ? ' t-launcher' : ''}`, 'aria-label': d.name, style: { '--bg': `var(--t${d.tone})`, '--fg': `var(--i${d.tone})`, '--ac': `var(--a${d.tone})` },
-      onclick: () => open === w.id ? close() : show(w.id), onkeydown: e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } },
+    const d = W[w.type], el = h('div', { role: d.noCard ? 'separator' : 'button', tabIndex: d.noCard ? -1 : 0, draggable: true, class: `tile t-${w.type}${d.wide ? ' wide' : ''}${w.type === 'topapps' ? ' t-launcher' : ''}`, 'aria-label': d.name, style: { '--bg': `var(--t${d.tone})`, '--fg': `var(--i${d.tone})`, '--ac': `var(--a${d.tone})` },
+      onclick: () => d.noCard ? close() : open === w.id ? close() : show(w.id), onkeydown: e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } },
       oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); app.call('context', w.id); } });
-    if (d.drop) { el.ondragover = e => { e.preventDefault(); el.classList.add('over'); }; el.ondragleave = () => el.classList.remove('over'); el.ondrop = e => { e.preventDefault(); el.classList.remove('over'); const f = [...e.dataTransfer.files].map(app.pathFor).filter(Boolean); if (f.length) d.drop(widget(w.id), f, ctx); }; }
+    el.ondragstart = e => { e.dataTransfer.setData(TILE, w.id); e.dataTransfer.effectAllowed = 'move'; dragging = w.id; close(); requestAnimationFrame(() => el.classList.add('drag')); };
+    el.ondragend = () => { dragging = null; el.classList.remove('drag'); for (const n of nodes.values()) unmark(n); };
+    el.ondragover = e => {
+      if ([...e.dataTransfer.types].includes(TILE)) { if (dragging === w.id) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const a = after(el, e); el.classList.toggle('after', a); el.classList.toggle('before', !a); }
+      else if (d.drop) { e.preventDefault(); el.classList.add('over'); }
+    };
+    el.ondragleave = e => { if (!el.contains(e.relatedTarget)) unmark(el); };
+    el.ondrop = e => {
+      e.preventDefault(); const id = e.dataTransfer.getData(TILE), a = after(el, e); unmark(el);
+      if (id) { if (id !== w.id) { const rest = list().map(x => x.id).filter(x => x !== id); app.call('arrange', id, rest.indexOf(w.id) + (a ? 1 : 0)); } }
+      else if (d.drop) { const f = [...e.dataTransfer.files].map(app.pathFor).filter(Boolean); if (f.length) d.drop(widget(w.id), f, ctx); }
+    };
     return el;
   }
   function draw() {
@@ -25,7 +41,7 @@
     }
     for (const w of ws) face(w); if (update) update(); measure();
   }
-  function face(w) { const el = nodes.get(w.id); if (el) el.replaceChildren(...W[w.type].face(w, ctx).filter(Boolean)); }
+  function face(w) { const el = nodes.get(w.id); if (el) { el.dataset.size = w.size || 'regular'; el.replaceChildren(...W[w.type].face(w, ctx).filter(Boolean)); } }
   // The window hugs the shelf. Heights are reserved for the hover lift, so it never resizes under the pointer.
   let sent = '', room = null;
   function measure() {

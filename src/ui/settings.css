@@ -11,3 +11,4 @@ main{padding:26px 30px 40px;overflow:auto}h2{font-size:22px;margin-bottom:4px}se
 .themes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.theme{padding:14px 14px 10px;text-align:left;background:color-mix(in srgb,var(--ink) 6%,transparent)}.theme[aria-pressed=true]{outline:3px solid var(--accent)}.theme small{display:block;opacity:.75}
 .mini{display:flex;gap:4px;padding:5px;border-radius:12px;margin-bottom:8px}.mini i{flex:1;height:30px;border-radius:8px;display:grid;place-items:center}.mini i::after{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
 .stack{display:flex;flex-direction:column;gap:5px}form.stack{gap:12px;max-width:420px;margin-bottom:14px}
+.item select{width:auto;padding:4px 6px}

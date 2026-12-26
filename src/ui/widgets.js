@@ -166,24 +166,39 @@
         out.replaceChildren(...(r.length ? r.map(t => h('div', { class: 'line' }, h('span', { class: 'grow cut' }, t.table, h('small', {}, t.n?.error || t.today?.error || (typeof t.today === 'number' ? `+${t.today.toLocaleString(loc)} today` : g.error || ''))), h('b', { class: 'num' }, g.busy && !g.value ? '…' : val(t.n)), ib('x', 'Remove ' + t.table, () => cfg(w(), { tables: w().cfg.tables.filter(q => q.table !== t.table) })))) : [empty('Add a table to watch its row count. Counts refresh every five minutes.')])); };
     } };
 
-  // Reads the BDR lead pipeline and the team roadmap of the Parkito CRM.
+  // Parkito for developers: support tickets and reservations. Each entry is [label, table, filters].
+  const nowIso = () => new Date().toISOString(), ahead = d => new Date(Date.now() + d * 864e5).toISOString();
   const CRM = [
-    ['open', 'In flow, no outcome yet', 'bdr_leads', () => [['in_flow', 'is.true'], ['outcome', 'is.null']]],
-    ['hot', 'Hot, no outcome yet', 'bdr_leads', () => [['category', 'like.hot*'], ['in_flow', 'is.true'], ['outcome', 'is.null']]],
-    ['back', 'To call back', 'bdr_leads', () => [['outcome', 'eq.da_richiamare']]],
-    ['silent', 'No answer', 'bdr_leads', () => [['outcome', 'eq.non_risponde']]],
-    ['qual', 'Qualified', 'bdr_leads', () => [['outcome', 'in.(qualificato_app,qualificato_dispositivo)']]],
-    ['week', 'Outcomes logged, last 7 days', 'bdr_leads', () => [['outcome_at', 'gte.' + ago(7)]]],
-    ['conv', 'Converted, last 30 days', 'bdr_lead_events', () => [['event_type', 'eq.converted'], ['created_at', 'gte.' + ago(30)]]],
-    ['fresh', 'New host leads, last 7 days', 'host_leads', () => [['created_at', 'gte.' + ago(7)]]],
-    ['road', 'Roadmap items in progress', 'crm_roadmap_items', () => [['status', 'eq.in_progress']]]
+    ['Tickets', [
+      ['Open', 'pkt_support_tickets', () => [['status', 'eq.open']]],
+      ['Open, critical or high', 'pkt_support_tickets', () => [['status', 'eq.open'], ['priority', 'in.(critical,high)']]],
+      ['Open, technical or device', 'pkt_support_tickets', () => [['status', 'eq.open'], ['category', 'in.(technical,device)']]],
+      ['New today', 'pkt_support_tickets', () => [['created_at', 'gte.' + midnight()]]],
+      ['New, last 7 days', 'pkt_support_tickets', () => [['created_at', 'gte.' + ago(7)]]],
+      ['Technical, last 7 days', 'pkt_support_tickets', () => [['category', 'eq.technical'], ['created_at', 'gte.' + ago(7)]]]]],
+    ['Reservations', [
+      ['Created today', 'pkt_reservations', () => [['created_at', 'gte.' + midnight()]]],
+      ['Active right now', 'pkt_reservations', () => [['status', 'ilike.confirmed'], ['start_datetime', 'lte.' + nowIso()], ['end_datetime', 'gte.' + nowIso()]]],
+      ['Starting in the next 24 hours', 'pkt_reservations', () => [['status', 'ilike.confirmed'], ['start_datetime', 'gte.' + nowIso()], ['start_datetime', 'lte.' + ahead(1)]]],
+      ['Created, last 7 days', 'pkt_reservations', () => [['created_at', 'gte.' + ago(7)]]],
+      ['Refunds, last 7 days', 'pkt_refunds', () => [['created_at', 'gte.' + ago(7)]]],
+      ['Refunds with an error, last 30 days', 'pkt_refunds', () => [['processing_error', 'not.is.null'], ['created_at', 'gte.' + ago(30)]]],
+      ['Service bookings today', 'srv_reservations', () => [['created_at', 'gte.' + midnight()]]]]]
   ];
-  W.crm = { name: 'Parkito CRM', about: 'Lead pipeline and roadmap at a glance', tone: 0, size: 'tall', every: 60,
-    get: (w, c) => fetched(w, c.live.supa.signedIn ? c.live.supa.email : '', () => call('supaCounts', CRM.map(q => [q[2], q[3]()])), c, 300000),
+  const CRMQ = CRM.flatMap(g => g[1]), BOOK = CRM[0][1].length;
+  W.crm = { name: 'Parkito', about: 'Support tickets and reservations at a glance', tone: 0, size: 'tall', every: 60,
+    get: (w, c) => fetched(w, c.live.supa.signedIn ? c.live.supa.email : '', () => call('supaCounts', CRMQ.map(q => [q[1], q[2]()])), c, 300000),
     face(w, c) { if (!c.live.supa.signedIn) return [icon('people'), sub('Sign in')]; const g = this.get(w, c), v = g.value; if (!v) return [icon('people'), sub(g.error || 'Loading…')];
-      return [h('div', { class: 'row' }, icon('people'), big(typeof v[0] === 'number' ? short(v[0]) : '–')), h('small', { class: 'cut' }, v[0]?.error || (v[2] > 0 ? `open, ${v[2]} to call back` : 'leads open'))]; },
-    pop(el, w, c) { return () => { if (!c.live.supa.signedIn) return el.replaceChildren(...needLogin(c)); const g = this.get(w(), c), v = g.value; if (!v) return el.replaceChildren(empty(g.error || 'Loading…'));
-      const bad = v.find(x => x?.error); el.replaceChildren(...CRM.map((q, i) => h('div', { class: 'line' }, h('span', { class: 'grow' }, q[1]), h('b', { class: 'num' }, val(v[i])))), bad ? h('p', { class: 'hint' }, bad.error) : h('p', { class: 'hint' }, 'Refreshes every five minutes.')); }; } };
+      const n = x => typeof x === 'number' ? x : 0, book = w.cfg.headline === 'bookings', main = book ? v[BOOK] : v[0];
+      return [h('div', { class: 'row' }, icon(book ? 'file' : 'people'), big(typeof main === 'number' ? short(main) : '–')), h('small', { class: 'cut' }, main?.error || (book ? 'bookings today' : n(v[1]) ? `tickets open, ${n(v[1])} urgent` : 'tickets open'))]; },
+    pop(el, w, c) {
+      const out = h('div', { class: 'scroll tall' }), pick = h('div', { class: 'seg' }); el.append(out, h('label', { class: 'hint' }, 'On the tile'), pick);
+      return () => { pick.replaceChildren(...[['tickets', 'Open tickets'], ['bookings', 'Bookings today']].map(([k, t]) => h('button', { 'aria-pressed': String((w().cfg.headline || 'tickets') === k), onclick: () => cfg(w(), { headline: k }) }, t)));
+        pick.hidden = pick.previousSibling.hidden = !c.live.supa.signedIn; if (!c.live.supa.signedIn) return out.replaceChildren(...needLogin(c)); const g = this.get(w(), c), v = g.value; if (!v) return out.replaceChildren(empty(g.error || 'Loading…'));
+        let i = 0; const bad = v.find(x => x?.error);
+        out.replaceChildren(...CRM.flatMap(([title, rows]) => [h('h4', {}, title), ...rows.map(q => h('div', { class: 'line tight' }, h('span', { class: 'grow' }, q[0]), h('b', { class: 'num' }, val(v[i++]))))]), h('p', { class: 'hint' }, bad ? bad.error : 'Refreshes every five minutes.')); }; } };
+
+  W.divider = { name: 'Divider', about: 'A thin line to separate groups of tiles', tone: 5, size: 'low', noCard: true, face: () => [] };
 
   W.countdown = { name: 'Countdown', about: 'Days until a date', tone: 3, size: 'tall', every: 60,
     face: w => { if (!w.cfg.date) return [big('–'), sub('Pick a date')]; const a = new Date(); a.setHours(0, 0, 0, 0); const n = Math.round((new Date(w.cfg.date + 'T00:00') - a) / 864e5); return [big(String(Math.abs(n))), h('small', { class: 'cut' }, `${Math.abs(n) === 1 ? 'day' : 'days'} ${n < 0 ? 'since' : 'to'} ${w.cfg.label || 'the day'}`)]; },

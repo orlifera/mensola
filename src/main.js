@@ -5,7 +5,7 @@ if (process.env.MENSOLA_DATA) app.setPath('userData', process.env.MENSOLA_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const PAD = 12, POP = 520, UI = path.join(__dirname, 'ui');
-let store, supa, tray, settings, awake = null, clips = [], hiddenByUser = false, fullscreen = false, stopWatch = () => {};
+let store, supa, tray, settings, awake = null, clips = [], hiddenByUser = false, fullscreen = false, watcher = { stop() {}, info: () => ({}) };
 const shelves = new Map(); // display id -> { win, size, open, away, leftAt }
 
 const web = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
@@ -31,8 +31,7 @@ function sync() {
       const win = new BrowserWindow({ width: 400, height: 120, show: false, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
         skipTaskbar: true, hasShadow: false, alwaysOnTop: true, acceptFirstMouse: true, enableLargerThanScreen: true, roundedCorners: false, ...(mac.isMac ? { type: 'panel' } : {}), webPreferences: web });
       s = { win, size: { w: 400, h: 120 }, open: false, away: false, leftAt: 0 }; shelves.set(d.id, s);
-      win.setAlwaysOnTop(true, 'floating');
-      if (mac.isMac) win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
+      pin(win); win.on('show', () => pin(win));
       win.loadFile(path.join(UI, 'shelf.html'));
       win.on('blur', () => { if (s.open && !s.hold) win.webContents.send('close'); });
       win.once('ready-to-show', () => { if (!hiddenNow()) win.showInactive(); });
@@ -49,10 +48,15 @@ const all = (ch, v) => BrowserWindow.getAllWindows().forEach(w => w.webContents.
 
 // The shelf is out of sight when the person hid it, or while an app is in full screen.
 const hiddenNow = () => hiddenByUser || (fullscreen && store.state.fullscreenHide !== false);
+// Keep the shelf on every Space and above normal windows. Re-applied on each show, because macOS can drop it.
+// It also joins full screen Spaces; the full screen watcher is what hides it there.
+function pin(win) {
+  try { win.setAlwaysOnTop(true, 'floating'); if (mac.isMac) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); } catch {}
+}
 function refresh() {
   for (const s of shelves.values()) {
     if (hiddenNow()) { if (s.open) s.win.webContents.send('close'); s.win.hide(); }
-    else if (!s.away && !s.win.isVisible()) s.win.showInactive();
+    else if (!s.away && !s.win.isVisible()) { s.win.showInactive(); pin(s.win); }
   }
 }
 function setFullscreen(v) { if (v !== fullscreen) { fullscreen = v; refresh(); } }
@@ -100,12 +104,29 @@ const api = {
   supa: () => supa.status(), supaCounts: list => supa.counts(list),
   supaSignIn: async c => { const r = await supa.signIn(c); all('supa', r); return r; },
   supaSignOut: async () => { const r = await supa.signOut(); all('supa', r); return r; },
+  arrange: (id, to) => {
+    const list = store.profile.widgets, i = list.findIndex(w => w.id === id); if (i < 0 || !Number.isInteger(to)) return;
+    const c = [...list], [x] = c.splice(i, 1); c.splice(Math.max(0, Math.min(c.length, to)), 0, x); store.profile.widgets = c; store.changed();
+  },
+  look: (id, size) => { const w = store.widget(id); if (w && ['compact', 'regular', 'wide'].includes(size)) { w.size = size; store.changed(); } },
+  diag: async () => {
+    const f = watcher.info(), front = await mac.frontApp().catch(() => null), lines = [
+      `Mensola ${app.getVersion()} · Electron ${process.versions.electron} · macOS ${process.getSystemVersion()} · ${process.arch}`,
+      `settings: edge ${store.state.edge}, display ${store.state.display}, slide away ${store.state.autohide}, hide in full screen ${store.state.fullscreenHide !== false}`,
+      `dock icon hidden: ${app.dock ? !app.dock.isVisible() : 'n/a'} · hidden by me: ${hiddenByUser} · full screen now: ${fullscreen}`,
+      `full screen helper: running ${f.running}, starts ${f.starts}, last "${f.raw}" ${f.at ? Math.round((Date.now() - f.at) / 1000) + 's ago' : 'never'}, error: ${f.error || 'none'}`,
+      `front app: ${front || 'not detected'}`,
+      ...screen.getAllDisplays().map((d, i) => `display ${i + 1}: ${JSON.stringify(d.bounds)} work ${JSON.stringify(d.workArea)}`),
+      ...[...shelves.values()].map((s, i) => `shelf ${i + 1}: ${JSON.stringify(s.win.getBounds())} visible ${s.win.isVisible()} allSpaces ${s.win.isVisibleOnAllWorkspaces()} onTop ${s.win.isAlwaysOnTop()} away ${s.away}`)];
+    return lines.join('\n');
+  },
   settings: openSettings, uid, version: () => app.getVersion(),
   context: function (id) {
     const list = store.profile.widgets, i = list.findIndex(w => w.id === id);
     const move = n => { const c = [...list], [x] = c.splice(i, 1); c.splice(i + n, 0, x); store.profile.widgets = c; store.changed(); };
     Menu.buildFromTemplate([...(i < 0 ? [] : [
       { label: 'Move back', enabled: i > 0, click: () => move(-1) }, { label: 'Move forward', enabled: i < list.length - 1, click: () => move(1) },
+      { label: 'Size', submenu: [['compact', 'Compact'], ['regular', 'Regular'], ['wide', 'Wide']].map(([v, label]) => ({ label, type: 'radio', checked: (list[i].size || 'regular') === v, click: () => api.look(id, v) })) },
       { label: 'Remove from shelf', click: () => { store.profile.widgets = list.filter(w => w.id !== id); store.changed(); } }, { type: 'separator' }]),
       { label: 'Add widgets…', click: openSettings }, { label: 'Hide shelf', click: () => toggle(false) }, { label: 'Quit Mensola', click: () => app.quit() }]).popup({ window: BrowserWindow.fromWebContents(this.sender) });
   }
@@ -193,8 +214,9 @@ app.whenReady().then(() => {
   const img = nativeImage.createFromPath(path.join(__dirname, '../assets/trayTemplate.png')); img.setTemplateImage(true);
   tray = new Tray(img); tray.setToolTip('Mensola'); menu(); sync(); clocks();
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, sync);
-  stopWatch = mac.watchFullscreen(setFullscreen);
+  if (app.dock) app.dock.hide();
+  watcher = mac.watchFullscreen(setFullscreen);
   globalShortcut.register('Control+Alt+M', () => toggle());
   if (process.env.MENSOLA_TEST) require(process.env.MENSOLA_TEST)({ setFullscreen, store, supa, shelves, openSettings, app, getSettings: () => settings });
 });
-app.on('will-quit', () => { stopWatch(); globalShortcut.unregisterAll(); });
+app.on('will-quit', () => { watcher.stop(); globalShortcut.unregisterAll(); });

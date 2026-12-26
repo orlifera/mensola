@@ -75,18 +75,21 @@ function addUsage(usage, day, pending, keep = 7) {
 // 1024 = an app is in a full screen space; 2 + 8 = Dock and menu bar both hidden (games, kiosk-style apps).
 const parseFs = line => { const m = /fs=(\d+)/.exec(line); if (!m) return null; const o = +m[1]; return !!(o & 1024) || (o & 10) === 10; };
 function watchFullscreen(cb) {
-  if (!isMac) return () => {};
+  const st = { supported: isMac, running: false, starts: 0, raw: null, value: false, error: null, at: 0 };
+  if (!isMac) return { stop() {}, info: () => st };
   let child = null, stopped = false, wait = 2000;
+  // Exits by itself if Mensola is gone, so a crash never leaves it running.
   const src = `ObjC.import('AppKit'); var app = $.NSApplication.sharedApplication, last = -1;
-    while (true) { if ($.NSRunningApplication.runningApplicationWithProcessIdentifier(${process.pid}).isNil()) break;
-      var o = Number(app.currentSystemPresentationOptions); if (o !== last) { last = o; console.log('fs=' + o); }
-      $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.7)); }`;
+    function alive() { try { var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(${process.pid}); return !!a && !(a.isNil && a.isNil()); } catch (e) { return true; } }
+    while (alive()) { var o = Number(app.currentSystemPresentationOptions); if (o !== last) { last = o; console.log('fs=' + o); }
+      $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.6)); }`;
   const start = () => {
-    if (stopped) return; const began = Date.now(); child = spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', src], { stdio: ['ignore', 'pipe', 'pipe'] });
-    const read = d => { for (const l of String(d).split('\n')) { const v = parseFs(l); if (v !== null) cb(v); } };
-    child.stdout.on('data', read); child.stderr.on('data', read); child.on('error', () => {});
-    child.on('exit', () => { child = null; cb(false); if (stopped) return; wait = Date.now() - began > 60000 ? 2000 : Math.min(wait * 2, 120000); setTimeout(start, wait); });
+    if (stopped) return; const began = Date.now(); st.starts++; st.running = true;
+    child = spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', src], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const read = d => { for (const l of String(d).split('\n')) { if (!l.trim()) continue; const v = parseFs(l); if (v === null) { st.error = l.trim().slice(0, 300); continue; } st.raw = l.trim(); st.value = v; st.at = Date.now(); cb(v); } };
+    child.stdout.on('data', read); child.stderr.on('data', read); child.on('error', e => { st.error = e.message; });
+    child.on('exit', code => { child = null; st.running = false; if (code) st.error = (st.error || '') + ` (exit ${code})`; st.value = false; cb(false); if (stopped) return; wait = Date.now() - began > 60000 ? 2000 : Math.min(wait * 2, 120000); setTimeout(start, wait); });
   };
-  start(); return () => { stopped = true; if (child) child.kill(); };
+  start(); return { stop() { stopped = true; if (child) child.kill(); }, info: () => st };
 }
 module.exports = { watchFullscreen, parseFs, frontApp, parseFront, addUsage, clipIsSecret, isSecret, isMac, system, media, mediaDo, volume, setVolume, darkMode, displayOff, screenshot, parseVmStat, parseBattery, parseVolume };

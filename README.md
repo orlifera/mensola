@@ -26,11 +26,11 @@ macOS asks for permission when you first use the player controls, dark mode or s
 
 GitHub then builds both Mac versions and attaches them to a new release. Run the update command to get it.
 
-## Supabase and Parkito CRM widgets
+## Supabase and Parkito widgets
 
 Open Settings > Supabase and sign in with the project address, the publishable key and your own email and password. The widgets read through row level security, so they show only what your account may see. The password is never stored. The session is kept encrypted with the macOS keychain.
 
-The Parkito CRM widget reads `bdr_leads`, `bdr_lead_events`, `host_leads` and `crm_roadmap_items`. Its queries are the `CRM` list in `src/ui/widgets.js`.
+The Parkito widget shows support tickets and reservations. It reads `pkt_support_tickets`, `pkt_reservations`, `pkt_refunds` and `srv_reservations`. Its queries are the `CRM` list in `src/ui/widgets.js`.
 
 ## Work on it
 
