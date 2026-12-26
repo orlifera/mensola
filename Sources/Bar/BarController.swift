@@ -42,6 +42,9 @@ final class FloatingPanel: NSPanel {
         i.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r); i.resizingMode = .stretch; blur.maskImage = i
     }
 }
+/// SwiftUI reports a new size in the middle of the window's layout pass. Resizing the window right there can leave
+/// its content at another width than the window (cut corners, a bar that scrolls), so do it once the pass is over.
+@MainActor func afterLayout(_ work: @escaping @MainActor () -> Void) { RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated(work) } }
 /// Reacts to the first click even though the app is not active.
 private final class FirstClickView<V: View>: NSHostingView<V> { override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true } }
 
@@ -69,7 +72,7 @@ private final class FirstClickView<V: View>: NSHostingView<V> { override func ac
     var screen: NSScreen? { NSScreen.screens.first { $0.id == display } }
     private var home: CGRect? { screen.map { Placement.bar(size, in: $0.visibleFrame, edge: store.state.edge, align: store.state.align) } }
 
-    func resized(_ s: CGSize) { if s != size { size = s; place() } }
+    func resized(_ s: CGSize) { if s != size { size = s; afterLayout { [weak self] in self?.place() } } }
     func place() {
         guard size.width > 0, let home, let screen else { return }
         panel.appearance = Theme.appearance; panel.round(Theme.barRadius * store.state.size)

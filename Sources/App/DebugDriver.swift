@@ -28,7 +28,27 @@ import AppKit
         case "autohide": store.update { $0.autohide = w[1] == "on" }
         case "fullscreenhide": store.update { $0.fullscreenHide = w[1] == "on" }
         case "look": store.edit(id(w[1])) { $0.size = w[2] }
+        case "remove": store.remove(id(w[1]))
+        case "add": store.update { s in if let i = s.profiles.firstIndex(where: { $0.id == s.active }) { s.profiles[i].widgets.append(WidgetItem(w[1])) } }
         case "arrange": store.arrange(id(w[1]), beside: id(w[2]), after: true)
+        case "resizecheck": // changes the tiles and lays out at once, 40 times; the content must stay as wide as the window
+            Task { @MainActor in
+                func scroll(_ v: NSView) -> NSView? { v is NSScrollView ? v : v.subviews.lazy.compactMap(scroll).first }
+                var bad = 0
+                for i in 0..<40 {
+                    if i % 2 == 0 { store.update { $0.profiles[$0.profileIndex].widgets.append(WidgetItem("water")) } } else if let x = store.profile.widgets.last { store.remove(x.id) }
+                    bar.panel.displayIfNeeded(); bar.panel.layoutIfNeeded(); try? await Task.sleep(for: .seconds(0.1))
+                    if bar.panel.contentView.flatMap(scroll)?.frame.width != bar.panel.frame.width { bad += 1 }
+                }
+                try? "\(bad) bad of 40".write(toFile: customData! + "/resizecheck.txt", atomically: true, encoding: .utf8)
+            }
+        case "views":
+            var out = ["window \(bar.panel.frame)"]
+            func walk(_ v: NSView, _ d: Int) {
+                if d < 9 { out.append(String(repeating: " ", count: d) + "\(type(of: v))".prefix(44) + " \(v.frame) tr=\(v.translatesAutoresizingMaskIntoConstraints)" + ((v as? NSScrollView).map { " clip=\($0.contentView.bounds) doc=\($0.documentView?.frame ?? .zero)" } ?? "")); v.subviews.prefix(4).forEach { walk($0, d + 1) } }
+            }
+            if let v = bar.panel.contentView { walk(v, 0) }
+            return out.joined(separator: "\n")
         case "quit": NSApp.terminate(nil)
         default: break
         }

@@ -26,7 +26,11 @@ import SwiftUI
     }
     private func resized(_ h: CGFloat) {
         guard h > 0, h != height else { return }
-        let first = height == 0; height = h; place(); if first { panel.makeKeyAndOrderFront(nil); DispatchQueue.main.async { [weak self] in self?.focusFirstField() } }
+        let first = height == 0; height = h
+        afterLayout { [weak self] in
+            guard let self, self.panel.delegate != nil else { return } // closed in the meantime
+            self.place(); if first { self.panel.makeKeyAndOrderFront(nil); DispatchQueue.main.async { [weak self] in self?.focusFirstField() } }
+        }
     }
     /// Puts the cursor in the first text field. SwiftUI's own focus is set too early, before the panel can take keys.
     private func focusFirstField() {
