@@ -23,7 +23,7 @@ struct BarView: View {
         }
         .scrollBounceBehavior(.basedOnSize, axes: side ? .vertical : .horizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(RoundedRectangle(cornerRadius: Theme.barRadius * k, style: .circular).strokeBorder(.primary.opacity(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 0.6 : 0.14)).allowsHitTesting(false))
+        .overlay(RoundedRectangle(cornerRadius: Theme.barRadius * k, style: .circular).strokeBorder(.primary.opacity(Theme.hairline)).allowsHitTesting(false))
         .contentShape(Rectangle()).onTapGesture { bar.closeCard() }
         .environment(\.locale, Fmt.locale)
     }

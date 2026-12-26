@@ -48,14 +48,14 @@ struct TileIcon: View {
 struct IconButton: View {
     let symbol: String, label: String, action: () -> Void
     init(_ s: String, _ l: String, action: @escaping () -> Void) { symbol = s; label = l; self.action = action }
-    var body: some View { Button(action: action) { Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(label).help(label) }
+    var body: some View { Button(action: action) { Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(.primary.opacity(0.75)).accessibilityLabel(label).help(label) }
 }
-struct Hint: View { let text: String; init(_ t: String) { text = t }; var body: some View { Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) } }
+struct Hint: View { let text: String; init(_ t: String) { text = t }; var body: some View { Text(text).font(.system(size: 12)).foregroundStyle(.primary.opacity(0.75)).fixedSize(horizontal: false, vertical: true) } }
 struct Row: View {
     let label: String, value: String, note: String?
     init(_ l: String, _ v: String, note: String? = nil) { label = l; value = v; self.note = note }
     var body: some View {
-        HStack { VStack(alignment: .leading, spacing: 1) { Text(label).lineLimit(1); if let note, !note.isEmpty { Text(note).font(.system(size: 11)).foregroundStyle(.secondary) } }; Spacer(); Text(value).fontWeight(.semibold).monospacedDigit() }
+        HStack { VStack(alignment: .leading, spacing: 1) { Text(label).lineLimit(1); if let note, !note.isEmpty { Text(note).font(.system(size: 11)).foregroundStyle(.primary.opacity(0.75)) } }; Spacer(); Text(value).fontWeight(.semibold).monospacedDigit() }
             .padding(.vertical, 3).accessibilityElement(children: .combine)
     }
 }

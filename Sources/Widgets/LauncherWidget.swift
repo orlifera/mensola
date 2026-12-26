@@ -29,7 +29,7 @@ struct IconStrip: View {
         let stack = look.side ? AnyLayout(VStackLayout(spacing: 6 * k)) : AnyLayout(HStackLayout(spacing: 6 * k))
         stack {
             ForEach(items, id: \.target) { LaunchIcon(item: $0, size: s) }
-            if trailing { Image(systemName: "plus").font(.system(size: 13 * k, weight: .medium)).foregroundStyle(.secondary).frame(width: 22 * k, height: look.side ? 22 * k : s).accessibilityLabel("Edit launcher").accessibilityAddTraits(.isButton) }
+            if trailing { Image(systemName: "plus").font(.system(size: 13 * k, weight: .medium)).foregroundStyle(.primary.opacity(0.75)).frame(width: 22 * k, height: look.side ? 22 * k : s).accessibilityLabel("Edit launcher").accessibilityAddTraits(.isButton) }
         }
     }
 }

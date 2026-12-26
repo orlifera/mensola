@@ -7,6 +7,12 @@ struct Tone { var fill: Color, text: Color, accent: Color }
 enum Theme {
     static let all = [("system", "System"), ("light", "Light"), ("dark", "Dark"), ("vivid", "Vivid")]
     static let barRadius: CGFloat = 21
+    /// Glass draws its own bright edge, so the hairline is only for the classic blur or when more contrast is asked for.
+    static var hairline: Double {
+        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return 0.6 }
+        if #available(macOS 26, *) { return 0 }
+        return 0.14
+    }
     static var appearance: NSAppearance? {
         switch store.state.theme { case "light": NSAppearance(named: .aqua); case "dark", "vivid": NSAppearance(named: .darkAqua); default: nil }
     }

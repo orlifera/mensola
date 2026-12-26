@@ -34,7 +34,7 @@ private struct WeatherCard: View {
                 if let v = feed.value {
                     Hint("\(WeatherWidget.sky(v.code).0), wind \(Int(v.wind.rounded())) km/h")
                     ForEach(v.days, id: \.date) { d in let s = WeatherWidget.sky(d.code)
-                        HStack { Image(systemName: s.1).symbolRenderingMode(.multicolor).frame(width: 24).accessibilityLabel(s.0); Text(Day.date(d.date).map { Fmt.day($0) } ?? d.date); Spacer(); if d.rain > 0 { Text("\(d.rain)% rain").font(.system(size: 11)).foregroundStyle(.secondary) }; Text("\(Int(d.hi.rounded()))° / \(Int(d.lo.rounded()))°").fontWeight(.semibold).monospacedDigit() }.accessibilityElement(children: .combine) }
+                        HStack { Image(systemName: s.1).symbolRenderingMode(.multicolor).frame(width: 24).accessibilityLabel(s.0); Text(Day.date(d.date).map { Fmt.day($0) } ?? d.date); Spacer(); if d.rain > 0 { Text("\(d.rain)% rain").font(.system(size: 11)).foregroundStyle(.primary.opacity(0.75)) }; Text("\(Int(d.hi.rounded()))° / \(Int(d.lo.rounded()))°").fontWeight(.semibold).monospacedDigit() }.accessibilityElement(children: .combine) }
                 } else { Hint(feed.error ?? "Loading…") }
             }
             OneField("City", prompt: "Follonica", button: "Find") { q in
@@ -42,7 +42,7 @@ private struct WeatherCard: View {
                 Task { do { hits = try await Net.cities(q); note = hits.isEmpty ? "No city by that name." : "" } catch { note = Problem.say(error) } }
             }
             if !note.isEmpty { Hint(note) }
-            ForEach(hits, id: \.self) { c in Button { store.set(item.id, ["city": .string(c.name), "lat": .number(c.lat), "lon": .number(c.lon)]); hits = [] } label: { VStack(alignment: .leading) { Text(c.name); Text(c.area).font(.system(size: 11)).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain) }
+            ForEach(hits, id: \.self) { c in Button { store.set(item.id, ["city": .string(c.name), "lat": .number(c.lat), "lon": .number(c.lon)]); hits = [] } label: { VStack(alignment: .leading) { Text(c.name); Text(c.area).font(.system(size: 11)).foregroundStyle(.primary.opacity(0.75)) }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain) }
         }
     }
 }
@@ -68,7 +68,7 @@ private struct CalendarCard: View {
         Card {
             Text(Fmt.date(now, "MMMM yyyy")).font(.headline)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
-                ForEach(0..<7, id: \.self) { Text(["M", "T", "W", "T", "F", "S", "S"][$0]).font(.system(size: 11)).foregroundStyle(.secondary) }
+                ForEach(0..<7, id: \.self) { Text(["M", "T", "W", "T", "F", "S", "S"][$0]).font(.system(size: 11)).foregroundStyle(.primary.opacity(0.75)) }
                 ForEach(0..<(blank + days), id: \.self) { i in let d = i - blank + 1
                     if d < 1 { Color.clear } else { Text("\(d)").monospacedDigit().fontWeight(d == today ? .bold : .regular).foregroundStyle(d == today ? Color.white : .primary).frame(width: 24, height: 24).background { if d == today { Circle().fill(.red) } } }
                 }
@@ -78,7 +78,7 @@ private struct CalendarCard: View {
                     if v.isEmpty { Hint("Nothing in the next two weeks.") }
                     let groups = Dictionary(grouping: v) { cal.startOfDay(for: max($0.start, now)) }
                     ForEach(groups.keys.sorted(), id: \.self) { d in
-                        Text(Fmt.day(d, now: now)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                        Text(Fmt.day(d, now: now)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.primary.opacity(0.75))
                         ForEach(Array(groups[d]!.enumerated()), id: \.offset) { _, e in HStack { Text(e.allDay ? "All day" : Fmt.time(e.start)).fontWeight(.semibold).monospacedDigit().frame(width: 52, alignment: .leading); Text(e.title).lineLimit(1) }.accessibilityElement(children: .combine) }
                     }
                 } else { Hint(feed.error ?? "Loading…") }
@@ -222,7 +222,7 @@ private struct ParkitoCard: View {
                 if let v = feed.value {
                     ForEach(Array(groups.enumerated()), id: \.offset) { g, group in
                         let start = groups.prefix(g).map(\.rows.count).reduce(0, +)
-                        VStack(alignment: .leading, spacing: 1) { Text(group.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary); ForEach(Array(group.rows.enumerated()), id: \.offset) { i, r in Row(r.label, v[start + i].n.map { Fmt.number(Double($0)) } ?? "–") } }
+                        VStack(alignment: .leading, spacing: 1) { Text(group.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.primary.opacity(0.75)); ForEach(Array(group.rows.enumerated()), id: \.offset) { i, r in Row(r.label, v[start + i].n.map { Fmt.number(Double($0)) } ?? "–") } }
                     }
                     Hint(v.lazy.compactMap(\.error).first ?? "Refreshes every five minutes.")
                 } else { Hint(feed.error ?? "Loading…") }

@@ -51,7 +51,7 @@ private struct FilesCard: View {
             ForEach(files, id: \.self) { f in
                 let there = FileManager.default.fileExists(atPath: f), name = (f as NSString).lastPathComponent
                 HStack {
-                    HStack { Image(nsImage: AppIcons.of(f)).resizable().frame(width: 24, height: 24); VStack(alignment: .leading) { Text(name).lineLimit(1).truncationMode(.middle); if !there { Text("Moved or deleted").font(.system(size: 11)).foregroundStyle(.secondary) } }; Spacer() }
+                    HStack { Image(nsImage: AppIcons.of(f)).resizable().frame(width: 24, height: 24); VStack(alignment: .leading) { Text(name).lineLimit(1).truncationMode(.middle); if !there { Text("Moved or deleted").font(.system(size: 11)).foregroundStyle(.primary.opacity(0.75)) } }; Spacer() }
                         .contentShape(Rectangle()).onTapGesture { openTarget(f) }.onDrag { NSItemProvider(contentsOf: URL(fileURLWithPath: f)) ?? NSItemProvider() }
                         .help("Drag out, or click to open").accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction { openTarget(f) }
                     IconButton("xmark", "Take \(name) out of the tray") { store.update { $0.data.files.removeAll { $0 == f } } }

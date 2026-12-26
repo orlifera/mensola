@@ -35,7 +35,7 @@ private struct NoteCard: View {
     var body: some View {
         TextEditor(text: Binding(get: { store.state.data.note }, set: { v in store.update { $0.data.note = v } })).font(.system(size: 13)).scrollContentBackground(.hidden).padding(6).frame(height: 230)
             .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8)).focused($typing).accessibilityLabel("Note")
-            .overlay(alignment: .topLeading) { if store.state.data.note.isEmpty { Text("Write anything. It saves as you type.").foregroundStyle(.secondary).padding(.leading, 11).padding(.top, 6).allowsHitTesting(false).accessibilityHidden(true) } }
+            .overlay(alignment: .topLeading) { if store.state.data.note.isEmpty { Text("Write anything. It saves as you type.").foregroundStyle(.primary.opacity(0.75)).padding(.leading, 11).padding(.top, 6).allowsHitTesting(false).accessibilityHidden(true) } }
     }
 }
 

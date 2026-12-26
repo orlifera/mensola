@@ -61,7 +61,7 @@ private struct CardView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Image(systemName: info.symbol).foregroundStyle(Theme.tone(info.tone, scheme).accent == .white ? .primary : Theme.tone(info.tone, scheme).accent).accessibilityHidden(true)
+                Image(systemName: info.symbol).foregroundStyle(Theme.tone(info.tone, scheme, theme: "system").accent).accessibilityHidden(true)
                 Text(info.name).font(.system(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
                 Spacer(); IconButton("xmark", "Close", action: close)
             }.padding(.leading, 14).padding(.trailing, 8).frame(height: header - 1)
@@ -75,7 +75,7 @@ private struct CardView: View {
             }.scrollBounceBehavior(.basedOnSize)
         }
         .font(.system(size: 13)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .circular).strokeBorder(.primary.opacity(0.14)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .circular).strokeBorder(.primary.opacity(Theme.hairline)).allowsHitTesting(false))
         .environment(\.closeCard, close).environment(\.locale, Fmt.locale)
     }
 }

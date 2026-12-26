@@ -4,14 +4,17 @@ import SwiftUI
 /// A borderless panel that never takes focus from the app in front.
 final class FloatingPanel: NSPanel {
     private let takesKeys: Bool
-    let blur = NSVisualEffectView()
+    /// Liquid Glass on macOS 26 and later, the classic blur before that.
+    private let surface: NSView
     init(takesKeys: Bool) {
         self.takesKeys = takesKeys
+        if #available(macOS 26, *) { surface = NSGlassEffectView() }
+        else { let b = NSVisualEffectView(); b.material = .popover; b.blendingMode = .behindWindow; b.state = .active; surface = b }
         super.init(contentRect: CGRect(x: 0, y: 0, width: 400, height: 90), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .floating; isFloatingPanel = true; hidesOnDeactivate = false; becomesKeyOnlyIfNeeded = !takesKeys
         joinSpaces()
         backgroundColor = .clear; isOpaque = false; hasShadow = false; isReleasedWhenClosed = false; animationBehavior = .none; isMovable = false
-        blur.material = .popover; blur.blendingMode = .behindWindow; blur.state = .active; contentView = blur
+        contentView = surface
     }
     /// On every Space. macOS keeps `.fullScreenNone` windows off full screen Spaces by itself.
     func joinSpaces() {
@@ -29,10 +32,12 @@ final class FloatingPanel: NSPanel {
     override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 
     func host<V: View>(_ view: V) {
-        let h = FirstClickView(rootView: view); h.sizingOptions = []; h.frame = blur.bounds; h.autoresizingMask = [.width, .height]; blur.addSubview(h)
+        let h = FirstClickView(rootView: view); h.sizingOptions = []; h.frame = surface.bounds; h.autoresizingMask = [.width, .height]
+        if #available(macOS 26, *), let g = surface as? NSGlassEffectView { g.contentView = h } else { surface.addSubview(h) }
     }
     func round(_ r: CGFloat) {
-        guard blur.maskImage?.capInsets.top != r else { return }
+        if #available(macOS 26, *), let g = surface as? NSGlassEffectView { g.cornerRadius = r; return }
+        guard let blur = surface as? NSVisualEffectView, blur.maskImage?.capInsets.top != r else { return }
         let i = NSImage(size: CGSize(width: r * 2 + 1, height: r * 2 + 1), flipped: false) { NSColor.black.setFill(); NSBezierPath(roundedRect: $0, xRadius: r, yRadius: r).fill(); return true }
         i.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r); i.resizingMode = .stretch; blur.maskImage = i
     }

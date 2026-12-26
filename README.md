@@ -1,6 +1,6 @@
 # Mensola
 
-A second dock for the Mac: small live widgets in a bar at the edge of your screen. A native Swift app for macOS 14 and later, Apple silicon and Intel. An original app with its own name, design and code.
+A second dock for the Mac: small live widgets in a bar at the edge of your screen. A native Swift app for macOS 14 and later, Apple silicon and Intel, with Liquid Glass on macOS 26 and later. An original app with its own name, design and code.
 
 ## Install or update
 
