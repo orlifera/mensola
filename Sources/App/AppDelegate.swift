@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
     private var hotKey: HotKey?
+    private var stop: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         if customData == nil, let id = Bundle.main.bundleIdentifier,
@@ -11,6 +12,9 @@ import SwiftUI
             other.activate(); NSApp.terminate(nil); return
         }
         NSApp.mainMenu = Self.mainMenu()
+        // The update script stops the app with a signal. Quit properly, so everything is saved.
+        signal(SIGTERM, SIG_IGN); stop = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        stop?.setEventHandler { MainActor.assumeIsolated { NSApp.terminate(nil) } }; stop?.resume()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let image = NSImage(named: "trayTemplate"); image?.isTemplate = true; image?.accessibilityDescription = "Mensola"
         item.button?.image = image; item.button?.toolTip = "Mensola"

@@ -1,6 +1,6 @@
 # Mensola
 
-A second dock for the Mac: small live widgets standing on a shelf at the edge of your screen. An original app with its own name, design and code.
+A second dock for the Mac: small live widgets in a bar at the edge of your screen. A native Swift app for macOS 14 and later, Apple silicon and Intel. An original app with its own name, design and code.
 
 ## Install or update
 
@@ -16,43 +16,55 @@ From a clone it is just `./scripts/update.sh`.
 
 To install by hand, download `Mensola-arm64.zip` (Apple silicon) or `Mensola-x64.zip` (Intel) from Releases, drag Mensola into Applications, open it, then allow it in System Settings > Privacy & Security > **Open Anyway**. The app is not notarized by Apple.
 
-Control + Option + M shows or hides the shelf. Settings and Quit are in the menu bar icon.
+Control + Option + M shows or hides the bar. Settings and Quit are in the menu bar icon.
 
 macOS asks for permission when you first use the player controls, dark mode or screenshots.
 
 ## Release a new version
 
-    npm run release      # bumps the version, tags it and pushes
+    git tag v2.0.1 && git push && git push --tags
 
-GitHub then builds both Mac versions and attaches them to a new release. Run the update command to get it.
+GitHub takes the version from the tag, builds the universal app and attaches it to a new release under both names, so the update command works on every Mac.
 
 ## Supabase and Parkito widgets
 
-Open Settings > Supabase and sign in with the project address, the publishable key and your own email and password. The widgets read through row level security, so they show only what your account may see. The password is never stored. The session is kept encrypted with the macOS keychain.
+Open Settings > Supabase and sign in with the project address, the publishable key and your own email and password. The widgets read through row level security, so they show only what your account may see. The password is never stored. The session is kept in the macOS keychain. After an update macOS may ask once whether Mensola can use it, because the app is not signed with a Developer ID: choose Always Allow.
 
-The Parkito widget shows support tickets and reservations. It reads `pkt_support_tickets`, `pkt_reservations`, `pkt_refunds` and `srv_reservations`. Its queries are the `CRM` list in `src/ui/widgets.js`.
+The Parkito widget shows support tickets and reservations. It reads `pkt_support_tickets`, `pkt_reservations`, `pkt_refunds` and `srv_reservations`. Its queries are `Parkito.groups` in `Sources/Core/Supabase.swift`.
+
+## Keep windows clear of the bar
+
+macOS has no way for an app to reserve screen space. If you use Rectangle, Settings > Position > Leave room in Rectangle sets a matching gap. By hand, for a bar at the bottom at Medium size:
+
+    defaults write com.knollsoft.Rectangle screenEdgeGapBottom -int 102
 
 ## Work on it
 
-    npm install
-    npm start        # run it
-    npm test
-    npm run build    # makes both Mac builds in ./out
+    brew install xcodegen
+    xcodegen                     # makes Mensola.xcodeproj, which is not in git
+    open Mensola.xcodeproj
+    ./scripts/build.sh           # universal release build and zips in ./dist
 
-Widgets live in `src/ui/widgets.js`. Each one has a `face` (the tile) and a `pop` (the card). Add an entry and it shows up in Settings.
+Set `MENSOLA_DATA=/some/folder` to run against other data than your own. Debug builds then also accept commands from scripts, see `Sources/App/DebugDriver.swift`.
+
+- `Sources/Core`: saved data, parsers, network and Supabase. No interface code, covered by `Tests`.
+- `Sources/Bar`: the panels, placement, slide-away, tiles and cards.
+- `Sources/Widgets`: each widget has a `face` (the tile) and a `card`. Add a `WidgetInfo` to `Widgets.all` and it shows up in Settings.
+- `Sources/Services`: system readings, clipboard, player, timers.
+
+The first version, made with Electron, is on the `electron` branch.
 
 ## Share it without the warning
 
-You need an Apple Developer account. On a Mac:
+You need an Apple Developer account. Sign `dist/Mensola.app` with your Developer ID, then:
 
-    SIGN_ID="Developer ID Application: Your Name (TEAMID)" npm run build
-    ditto -c -k --keepParent out/Mensola-darwin-arm64/Mensola.app Mensola.zip
+    ditto -c -k --keepParent dist/Mensola.app Mensola.zip
     xcrun notarytool submit Mensola.zip --keychain-profile YOUR_PROFILE --wait
-    xcrun stapler staple out/Mensola-darwin-arm64/Mensola.app
+    xcrun stapler staple dist/Mensola.app
 
 Zip the app again after stapling, then send that file.
 
 ## Data
 
-Settings, tasks and notes are in `~/Library/Application Support/Mensola/mensola.json`. Clipboard history is never written to disk.
+Settings, tasks and notes are in `~/Library/Application Support/Mensola/state.json`. On its first start the native app copies them from the `mensola.json` of version 1 and leaves that file as it was. Clipboard history is never written to disk.
 Weather: Open-Meteo. Exchange rates: Frankfurter.
