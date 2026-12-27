@@ -35,7 +35,7 @@ shot() { screencapture -x -R"$X,$Y,$W,$2" "$OUT/$1.png"; }
 "$T/send" card ghinbox; sleep 2; shot github 600
 "$T/send" close; sleep 1
 for t in dark light vivid; do "$T/send" theme $t; sleep 1.5; shot "bar-$t" 112; done
-"$T/send" theme dark; "$T/send" card todos; sleep 2; shot todos 420; "$T/send" close
+"$T/send" theme dark; sleep 1.5; "$T/send" card todos; sleep 2; shot todos 420; "$T/send" close
 "$T/send" settings Widgets; sleep 2.5
 ID=$(swift - "$APP" <<'S'
 import CoreGraphics

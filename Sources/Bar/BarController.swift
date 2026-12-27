@@ -14,7 +14,9 @@ final class FloatingPanel: NSPanel {
         level = .floating; isFloatingPanel = true; hidesOnDeactivate = false; becomesKeyOnlyIfNeeded = !takesKeys
         joinSpaces()
         backgroundColor = .clear; isOpaque = false; hasShadow = false; isReleasedWhenClosed = false; animationBehavior = .none; isMovable = false
-        contentView = surface
+        // The glass casts a shadow that the window would cut off square, so it is clipped to the rounded shape.
+        let clip = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 90)); clip.wantsLayer = true; clip.layer?.masksToBounds = true
+        surface.frame = clip.bounds; surface.autoresizingMask = [.width, .height]; clip.addSubview(surface); contentView = clip
     }
     /// On every Space. macOS keeps `.fullScreenNone` windows off full screen Spaces by itself.
     func joinSpaces() {
@@ -36,7 +38,7 @@ final class FloatingPanel: NSPanel {
         if #available(macOS 26, *), let g = surface as? NSGlassEffectView { g.contentView = h } else { surface.addSubview(h) }
     }
     func round(_ r: CGFloat) {
-        if #available(macOS 26, *), let g = surface as? NSGlassEffectView { g.cornerRadius = r; return }
+        if #available(macOS 26, *), let g = surface as? NSGlassEffectView { g.cornerRadius = r; contentView?.layer?.cornerRadius = r; return }
         guard let blur = surface as? NSVisualEffectView, blur.maskImage?.capInsets.top != r else { return }
         let i = NSImage(size: CGSize(width: r * 2 + 1, height: r * 2 + 1), flipped: false) { NSColor.black.setFill(); NSBezierPath(roundedRect: $0, xRadius: r, yRadius: r).fill(); return true }
         i.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r); i.resizingMode = .stretch; blur.maskImage = i

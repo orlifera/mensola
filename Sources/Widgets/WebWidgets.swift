@@ -37,7 +37,7 @@ private struct WeatherCard: View {
                         HStack { Image(systemName: s.1).symbolRenderingMode(.multicolor).frame(width: 24).accessibilityLabel(s.0); Text(Day.date(d.date).map { Fmt.day($0) } ?? d.date); Spacer(); if d.rain > 0 { Text("\(d.rain)% rain").font(.system(size: 11)).foregroundStyle(.primary.opacity(0.75)) }; Text("\(Int(d.hi.rounded()))° / \(Int(d.lo.rounded()))°").fontWeight(.semibold).monospacedDigit() }.accessibilityElement(children: .combine) }
                 } else { Hint(feed.error ?? "Loading…") }
             }
-            OneField("City", prompt: "Follonica", button: "Find") { q in
+            OneField("City", prompt: "Lisbon", button: "Find") { q in
                 guard !q.isEmpty else { return }; note = "Searching…"; hits = []
                 Task { do { hits = try await Net.cities(q); note = hits.isEmpty ? "No city by that name." : "" } catch { note = Problem.say(error) } }
             }
