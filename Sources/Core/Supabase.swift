@@ -121,24 +121,3 @@ actor SupabaseClient {
         }
     }
 }
-
-/// What the Parkito widget asks. Status is matched without regard to case.
-enum Parkito {
-    struct Row { var label: String, query: CountQuery }
-    struct Group { var title: String, rows: [Row] }
-    static func iso(_ d: Date) -> String { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.string(from: d) }
-    static func groups(_ now: Date = .now, calendar: Calendar = .current) -> [Group] {
-        let midnight = "gte." + iso(calendar.startOfDay(for: now)); func ago(_ d: Double) -> String { "gte." + iso(now.addingTimeInterval(-d * 86400)) }
-        func q(_ label: String, _ table: String, _ f: (String, String)...) -> Row { Row(label: label, query: CountQuery(table: table, filters: f.map { .init(column: $0.0, test: $0.1) })) }
-        let t = "pkt_support_tickets", r = "pkt_reservations", ok = ("status", "ilike.confirmed"), open = ("status", "eq.open")
-        return [
-            Group(title: "Tickets", rows: [
-                q("Open", t, open), q("Open, critical or high", t, open, ("priority", "in.(critical,high)")), q("Open, technical or device", t, open, ("category", "in.(technical,device)")),
-                q("New today", t, ("created_at", midnight)), q("New, last 7 days", t, ("created_at", ago(7))), q("Technical, last 7 days", t, ("category", "eq.technical"), ("created_at", ago(7)))]),
-            Group(title: "Reservations", rows: [
-                q("Created today", r, ("created_at", midnight)), q("Active right now", r, ok, ("start_datetime", "lte." + iso(now)), ("end_datetime", "gte." + iso(now))),
-                q("Starting in the next 24 hours", r, ok, ("start_datetime", "gte." + iso(now)), ("start_datetime", "lte." + iso(now.addingTimeInterval(86400)))),
-                q("Created, last 7 days", r, ("created_at", ago(7))), q("Refunds, last 7 days", "pkt_refunds", ("created_at", ago(7))),
-                q("Refunds with an error, last 30 days", "pkt_refunds", ("processing_error", "not.is.null"), ("created_at", ago(30))), q("Service bookings today", "srv_reservations", ("created_at", midnight))])]
-    }
-}

@@ -176,8 +176,90 @@ final class SupabaseTests: XCTestCase {
         FakeServer.offline = false; FakeServer.refreshes = 5; c = await s.counts([.init(table: "a")]); XCTAssertEqual(c[0].error, "Signed out. Sign in again in Settings"); XCTAssertNil(vault.value)
     }
     func testSignOut() async throws { let s = try await signedIn(); let st = await s.signOut(); XCTAssertFalse(st.signedIn); XCTAssertNil(vault.value) }
-    func testParkitoQueries() {
-        let g = Parkito.groups(); XCTAssertEqual(g.map(\.rows.count), [6, 7]); XCTAssertEqual(g[0].rows[1].query, CountQuery(table: "pkt_support_tickets", filters: [.init(column: "status", test: "eq.open"), .init(column: "priority", test: "in.(critical,high)")]))
-        XCTAssertEqual(g[1].rows[2].query.filters.map(\.column), ["status", "start_datetime", "start_datetime"])
+}
+
+// MARK: Private widgets
+
+final class PrivateWidgetTests: XCTestCase {
+    static func code(_ json: String) -> String { PrivateWidget.prefix + (try! (Data(json.utf8) as NSData).compressed(using: .zlib) as Data).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
+    static let shop = #"{"type":"shop","name":"Shop","groups":[{"title":"Orders","rows":[{"label":"Open","table":"orders","filters":[["status","eq.open"]]},{"label":"This week","table":"orders","filters":[["created_at","gte.{midnight-7d}"],["created_at","lte.{now+24h}"]]}]}],"headlines":[{"key":"open","label":"Open","row":0,"caption":"orders open","alertRow":1,"alertCaption":"new"}]}"#
+    func testCode() throws {
+        let line = Self.code(Self.shop), w = try PrivateWidget.read("  " + line.prefix(20) + "\n" + line.dropFirst(20) + " "); XCTAssertEqual(w.name, "Shop"); XCTAssertEqual(w.rows.count, 2)
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Rome")!
+        let q = w.queries(ISO8601DateFormatter().date(from: "2026-01-10T12:00:00Z")!, calendar: c)
+        XCTAssertEqual(q[0], CountQuery(table: "orders", filters: [.init(column: "status", test: "eq.open")]))
+        XCTAssertEqual(q[1].filters.map(\.test), ["gte.2026-01-02T23:00:00.000Z", "lte.2026-01-11T12:00:00.000Z"])
     }
+    func testBadCodes() {
+        for bad in ["", "hello", "mensola1.", "mensola1.!!!!", "mensola1.AAAA", Self.code("{}"), Self.code(Self.shop.replacingOccurrences(of: #""row":0"#, with: #""row":9"#)), Self.code(Self.shop.replacingOccurrences(of: #""alertRow":1"#, with: #""alertRow":-1"#)),
+                    Self.code(Self.shop.replacingOccurrences(of: #""type":"shop""#, with: #""type":"../x""#)), Self.code(Self.shop.replacingOccurrences(of: #"["status","eq.open"]"#, with: #"["status"]"#)), Self.code(Self.shop.replacingOccurrences(of: #""name":"Shop""#, with: #""name":"Shop","tone":99"#)),
+                    Self.code(String(repeating: " ", count: 2_000_000) + Self.shop)] {
+            XCTAssertThrowsError(try PrivateWidget.read(bad), String(bad.prefix(60)))
+        }
+    }
+}
+
+// MARK: GitHub, against a stand-in server
+
+final class FakeGitHub: URLProtocol {
+    static let lock = NSLock(); static var seen: [URLRequest] = [], good = "ghp_" + String(repeating: "a", count: 30), notifications = 200, partial = false
+    override class func canInit(with r: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
+    override func stopLoading() {}
+    override func startLoading() {
+        Self.lock.lock(); defer { Self.lock.unlock() }; Self.seen.append(request)
+        func send(_ code: Int, _ o: Any = [String: Any]()) {
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: o)); client?.urlProtocolDidFinishLoading(self)
+        }
+        let auth = request.value(forHTTPHeaderField: "Authorization"), ok = auth == "Bearer " + Self.good, path = request.url!.path
+        if auth != nil && !ok { return send(401) }
+        func pr(_ n: Int, _ state: Any) -> [String: Any] { ["title": "PR \(n)", "url": "https://github.com/o/r/pull/\(n)", "number": n, "isDraft": false, "repository": ["nameWithOwner": "o/r"], "commits": ["nodes": [["commit": ["statusCheckRollup": state]]]]] }
+        func repo(_ name: String) -> [String: Any] { ["full_name": name, "stargazers_count": 5, "forks_count": 1, "open_issues_count": 2, "pushed_at": "2026-01-01T00:00:00Z", "html_url": "https://github.com/" + name] }
+        switch path {
+        case "/user": ok ? send(200, ["login": "octo"]) : send(401)
+        case "/graphql":
+            guard ok else { return send(401) }
+            var data: [String: Any] = ["review": ["issueCount": 2, "nodes": [pr(1, ["state": "SUCCESS"]), NSNull()]], "mine": ["issueCount": 30, "nodes": [pr(2, ["state": "FAILURE"]), pr(3, NSNull())]], "assigned": ["issueCount": 0, "nodes": []]]
+            if Self.partial { data["review"] = NSNull() }
+            send(200, ["data": data, "errors": Self.partial ? [["message": "Resource not accessible"]] : []])
+        case "/notifications": send(Self.notifications, [["id": "1"], ["id": "2"]])
+        case "/repos/o/private": ok ? send(200, repo("o/private")) : send(404)
+        case "/repos/org/public": auth == nil ? send(200, repo("org/public")) : send(403)
+        default: send(404)
+        }
+    }
+}
+final class GitHubTests: XCTestCase {
+    var dir: URL!, vault: Vault!
+    override func setUp() { FakeGitHub.seen = []; FakeGitHub.good = "ghp_" + String(repeating: "a", count: 30); FakeGitHub.notifications = 200; FakeGitHub.partial = false; dir = FileManager.default.temporaryDirectory.appendingPathComponent("g-" + UUID().uuidString); vault = Vault() }
+    func client() -> GitHubClient { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [FakeGitHub.self]; return GitHubClient(folder: dir, secrets: vault, session: URLSession(configuration: c)) }
+
+    func testConnectAndInbox() async throws {
+        let c = client()
+        for bad in ["", "short", "has space in the middle of it", "ghp_" + String(repeating: "b", count: 30)] { do { _ = try await c.signIn(bad); XCTFail(bad) } catch {} }
+        XCTAssertNil(vault.value)
+        let s = try await c.signIn(" " + FakeGitHub.good + "\n"); XCTAssertEqual(s, .init(login: "octo", signedIn: true)); XCTAssertEqual(vault.value, FakeGitHub.good)
+        XCTAssertFalse(try String(contentsOf: dir.appendingPathComponent("github.json"), encoding: .utf8).contains("ghp_"), "the token is only in the keychain")
+        let again = client(), box = try await again.inbox()
+        XCTAssertEqual(box.review.count, 2); XCTAssertEqual(box.review.items.map(\.number), [1]); XCTAssertEqual(box.mine.count, 30); XCTAssertEqual(box.failing, 1); XCTAssertNil(box.mine.items[1].checks); XCTAssertEqual(box.unread, 2)
+        XCTAssertTrue(FakeGitHub.seen.allSatisfy { $0.url?.host == "api.github.com" && $0.url?.scheme == "https" })
+    }
+    func testLimitedToken() async throws {
+        let c = client(); _ = try await c.signIn(FakeGitHub.good); FakeGitHub.notifications = 403; FakeGitHub.partial = true
+        let box = try await c.inbox(); XCTAssertNil(box.unread); XCTAssertEqual(box.review.count, 0); XCTAssertEqual(box.mine.count, 30)
+    }
+    func testExpiredTokenIsForgotten() async throws {
+        let c = client(); _ = try await c.signIn(FakeGitHub.good); FakeGitHub.good = "other"
+        do { _ = try await c.inbox(); XCTFail() } catch { XCTAssertEqual(Problem.say(error), "The GitHub token has expired. Add a new one in Settings") }
+        let on = await c.status().signedIn; XCTAssertFalse(on); XCTAssertNil(vault.value)
+    }
+    func testRepos() async throws {
+        let c = client(); var r = try await c.repo("org/public"); XCTAssertEqual(r.stargazers_count, 5)
+        do { _ = try await c.repo("o/private"); XCTFail() } catch { XCTAssertEqual(Problem.say(error), "Not found") }
+        do { _ = try await c.repo("../user"); XCTFail() } catch { XCTAssertEqual(Problem.say(error), "Write it as owner/repository") }
+        _ = try await c.signIn(FakeGitHub.good); r = try await c.repo("o/private"); XCTAssertEqual(r.full_name, "o/private")
+        r = try await c.repo("org/public"); XCTAssertEqual(r.full_name, "org/public", "falls back to no token")
+    }
+    func testSignOut() async throws { let c = client(); _ = try await c.signIn(FakeGitHub.good); let s = await c.signOut(); XCTAssertFalse(s.signedIn); XCTAssertNil(vault.value) }
 }

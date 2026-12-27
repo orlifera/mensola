@@ -39,10 +39,6 @@ enum Net {
     }
 
     struct Repo: Decodable { var full_name: String, stargazers_count: Int, forks_count: Int, open_issues_count: Int, pushed_at: String, html_url: String }
-    static func github(_ repo: String) async throws -> Repo {
-        guard repo.range(of: #"^[\w.-]+/[\w.-]+$"#, options: .regularExpression) != nil else { throw Problem("Write it as owner/repository") }
-        return try await json("https://api.github.com/repos/\(repo)")
-    }
     static func number(_ url: String, path: String) async throws -> Double { try (try await json(url, JSON.self)).pick(path) }
     static func events(_ url: String) async throws -> [CalendarEvent] {
         let d = try await data(url.replacingOccurrences(of: "^webcal:", with: "https:", options: .regularExpression))

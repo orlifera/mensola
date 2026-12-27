@@ -19,7 +19,7 @@ import SwiftUI
         let image = NSImage(named: "trayTemplate"); image?.isTemplate = true; image?.accessibilityDescription = "Mensola"
         item.button?.image = image; item.button?.toolTip = "Mensola"
         let menu = NSMenu(); menu.delegate = self; item.menu = menu
-        Shelf.shared.start(); Background.shared.start(); SupaModel.shared.start(); RectangleGap.shared.start()
+        Shelf.shared.start(); Background.shared.start(); SupaModel.shared.start(); GitHubModel.shared.refresh(); RectangleGap.shared.start()
         hotKey = HotKey { Shelf.shared.toggle() }
         #if DEBUG
         DebugDriver.start()

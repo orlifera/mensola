@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Weather, Calendar, GitHub repo, Live number, Supabase, Parkito.
+// Weather, Calendar, GitHub, Live number, Supabase and private widgets.
 
 @MainActor enum WeatherWidget {
     static let info = WidgetInfo(type: "weather", name: "Weather", about: "Now and the next five days", tone: 1, symbol: "cloud.sun", face: { w, _ in AnyView(WeatherFace(item: w)) }, card: { w, _ in AnyView(WeatherCard(item: w)) })
@@ -90,7 +90,7 @@ private struct CalendarCard: View {
     }
 }
 
-@MainActor enum GitHubWidget { static let info = WidgetInfo(type: "github", name: "GitHub repo", about: "Stars and open issues of a public repo", tone: 4, symbol: "star", face: { w, _ in AnyView(GitHubFace(item: w)) }, card: { w, _ in AnyView(GitHubCard(item: w)) }) }
+@MainActor enum GitHubWidget { static let info = WidgetInfo(type: "github", name: "GitHub repo", about: "Stars, forks and open issues of one repo", tone: 4, symbol: "star", face: { w, _ in AnyView(GitHubFace(item: w)) }, card: { w, _ in AnyView(GitHubCard(item: w)) }) }
 private struct GitHubFace: View {
     let item: WidgetItem
     var body: some View {
@@ -98,7 +98,7 @@ private struct GitHubFace: View {
         Group {
             if let v = feed.value { HStack(spacing: 6) { TileIcon("star.fill"); Big(Fmt.short(Double(v.stargazers_count))) }; Sub(v.full_name.split(separator: "/").last.map(String.init) ?? "") }
             else { TileIcon("star"); Sub(repo.isEmpty ? "Choose a repo" : feed.error ?? "Loading…") }
-        }.loads(feed, repo, every: 600) { try await Net.github(repo) }
+        }.loads(feed, repo.isEmpty ? "" : repo + "|" + GitHubModel.shared.status.login, every: 600) { try await GitHubModel.shared.repo(repo) }
     }
 }
 private struct GitHubCard: View {
@@ -111,7 +111,58 @@ private struct GitHubCard: View {
                 if let d = ISO8601DateFormatter().date(from: v.pushed_at) { Row("Last push", Fmt.date(d, "d MMM yyyy")) }
                 Button("Open on GitHub") { openTarget(v.html_url) }
             } else if !repo.isEmpty { Hint(feed.error ?? "Loading…") }
-            OneField("Public repository", prompt: "owner/repository", value: repo) { v in store.set(item.id, ["repo": .string(v.replacingOccurrences(of: "^https?://github\\.com/|\\.git$|/$", with: "", options: .regularExpression))]) }
+            OneField("Repository", prompt: "owner/repository", value: repo) { v in store.set(item.id, ["repo": .string(v.replacingOccurrences(of: "^https?://github\\.com/|\\.git$|/$", with: "", options: .regularExpression))]) }
+        }
+    }
+}
+
+@MainActor enum InboxWidget { static let info = WidgetInfo(type: "ghinbox", name: "GitHub inbox", about: "Reviews, pull requests, issues and notifications", tone: 4, symbol: "arrow.triangle.pull", face: { w, _ in AnyView(InboxFace(item: w)) }, card: { w, _ in AnyView(InboxCard(item: w)) }) }
+private struct InboxFace: View {
+    let item: WidgetItem
+    var body: some View {
+        let on = GitHubModel.shared.status, feed = Feeds.of(item, GitHubClient.Inbox.self)
+        Group {
+            if on.signedIn, let v = feed.value { HStack(spacing: 6) { TileIcon("arrow.triangle.pull"); Big(Fmt.short(Double(v.review.count))) }; Sub(v.failing > 0 ? "to review, \(v.failing) failing" : "to review") }
+            else { TileIcon("arrow.triangle.pull"); Sub(on.signedIn ? feed.error ?? "Loading…" : "Connect GitHub") }
+        }.loads(feed, on.signedIn ? "in:" + on.login : "", every: 180) { try await GitHubModel.shared.inbox() }
+    }
+}
+private struct InboxCard: View {
+    let item: WidgetItem
+    @Environment(\.closeCard) private var close
+    var body: some View {
+        let feed = Feeds.of(item, GitHubClient.Inbox.self)
+        Card {
+            if !GitHubModel.shared.status.signedIn { Hint("Connect your GitHub account first."); Button("Open settings") { close(); SettingsWindow.show("GitHub") }.buttonStyle(.borderedProminent) }
+            else if let v = feed.value {
+                part("Waiting for your review", v.review, 5, "https://github.com/pulls/review-requested")
+                part("Your pull requests", v.mine, 5, "https://github.com/pulls")
+                part("Assigned to you", v.assigned, 3, "https://github.com/issues/assigned")
+                if let n = v.unread { head("Unread notifications", n >= 50 ? "50+" : "\(n)", "https://github.com/notifications") }
+                Hint(feed.error ?? "Refreshes every three minutes.")
+            } else { Hint(feed.error ?? "Loading…") }
+        }
+    }
+    private func head(_ title: String, _ n: String, _ url: String) -> some View {
+        Button { openTarget(url); close() } label: { HStack { Text(title).fontWeight(.semibold); Spacer(); Text(n).fontWeight(.semibold).monospacedDigit(); Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .semibold)).opacity(0.6).accessibilityHidden(true) }.contentShape(Rectangle()) }.buttonStyle(.plain)
+    }
+    private func part(_ title: String, _ l: GitHubClient.List, _ most: Int, _ url: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            head(title, Fmt.number(Double(l.count)), url)
+            ForEach(l.items.prefix(most), id: \.url) { x in
+                Button { openTarget(x.url); close() } label: {
+                    HStack(spacing: 7) {
+                        let c = checks(x); Image(systemName: c.0).foregroundStyle(c.1).font(.system(size: 11)).frame(width: 13).accessibilityLabel(c.2)
+                        VStack(alignment: .leading, spacing: 0) { Text(x.title).lineLimit(1); Text(verbatim: "\(x.repo) #\(x.number)").font(.system(size: 11)).foregroundStyle(.primary.opacity(0.75)).lineLimit(1) }; Spacer(minLength: 0)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).help(x.title)
+            }
+        }
+    }
+    private func checks(_ x: GitHubClient.Item) -> (String, Color, String) {
+        switch x.checks {
+        case "SUCCESS": ("checkmark.circle.fill", .green, "Checks passed"); case "FAILURE", "ERROR": ("xmark.circle.fill", .red, "Checks failed"); case "PENDING", "EXPECTED": ("clock.fill", .orange, "Checks running")
+        default: ("circle", .secondary, x.draft ? "Draft" : "No checks")
         }
     }
 }
@@ -150,7 +201,7 @@ private struct NeedLogin: View {
     @Environment(\.closeCard) private var close
     var body: some View { Card { Hint("Sign in to your Supabase project first."); Button("Open settings") { close(); SettingsWindow.show("Supabase") }.buttonStyle(.borderedProminent) } }
 }
-private func midnight() -> String { "gte." + Parkito.iso(Calendar.current.startOfDay(for: .now)) }
+private func midnight() -> String { "gte." + PrivateWidget.iso(Calendar.current.startOfDay(for: .now)) }
 
 @MainActor enum SupabaseWidget {
     static let info = WidgetInfo(type: "supabase", name: "Supabase", about: "Row counts for the tables you choose", tone: 3, symbol: "cylinder.split.1x2", face: { w, _ in AnyView(SupabaseFace(item: w)) }, card: { w, _ in AnyView(SupabaseCard(item: w)) })
@@ -200,33 +251,40 @@ private struct SupabaseCard: View {
     }
 }
 
-@MainActor enum ParkitoWidget { static let info = WidgetInfo(type: "crm", name: "Parkito", about: "Support tickets and reservations at a glance", tone: 0, symbol: "person.2", face: { w, _ in AnyView(ParkitoFace(item: w)) }, card: { w, _ in AnyView(ParkitoCard(item: w)) }) }
-private struct ParkitoFace: View {
-    let item: WidgetItem
+// MARK: Private widgets
+
+@MainActor enum PrivateTile {
+    static func info(_ d: PrivateWidget) -> WidgetInfo {
+        WidgetInfo(type: d.type, name: d.name, about: d.about ?? "Private widget", tone: d.tone ?? 0, symbol: d.symbol ?? "lock", face: { w, _ in AnyView(PrivateFace(item: w, def: d)) }, card: { w, _ in AnyView(PrivateCard(item: w, def: d)) })
+    }
+    static func headline(_ w: WidgetItem, _ d: PrivateWidget) -> PrivateWidget.Headline { d.headlines.first { $0.key == w.cfg["headline"].string } ?? d.headlines[0] }
+}
+private struct PrivateFace: View {
+    let item: WidgetItem, def: PrivateWidget
     var body: some View {
-        let on = SupaModel.shared.status, feed = Feeds.of(item, [Count].self), book = item.cfg["headline"].string == "bookings"
+        let on = SupaModel.shared.status, feed = Feeds.of(item, [Count].self), h = PrivateTile.headline(item, def), icon = h.symbol ?? def.symbol ?? "lock"
         Group {
-            if on.signedIn, let v = feed.value {
-                let first = Parkito.groups()[0].rows.count, main = book ? v[first] : v[0], urgent = v[1].n ?? 0
-                HStack(spacing: 6) { TileIcon(book ? "parkingsign" : "person.2"); Big(main.n.map { Fmt.short(Double($0)) } ?? "–") }; Sub(main.error ?? (book ? "bookings today" : urgent > 0 ? "tickets open, \(urgent) urgent" : "tickets open"))
-            } else { TileIcon("person.2"); Sub(on.signedIn ? feed.error ?? "Loading…" : "Sign in") }
-        }.loads(feed, on.signedIn ? on.email + on.url : "", every: 300) { await SupaModel.shared.client.counts(Parkito.groups().flatMap(\.rows).map(\.query)) }
+            if on.signedIn, let v = feed.value, v.count == def.rows.count {
+                let main = v[h.row], alert = h.alertRow.flatMap { v[$0].n } ?? 0
+                HStack(spacing: 6) { TileIcon(icon); Big(main.n.map { Fmt.short(Double($0)) } ?? "–") }; Sub(main.error ?? h.caption + (alert > 0 ? ", \(alert) \(h.alertCaption ?? "")" : ""))
+            } else { TileIcon(icon); Sub(on.signedIn ? feed.error ?? "Loading…" : "Sign in") }
+        }.loads(feed, on.signedIn ? on.email + on.url + "\(def)" : "", every: 300) { await SupaModel.shared.client.counts(def.queries()) }
     }
 }
-private struct ParkitoCard: View {
-    let item: WidgetItem
+private struct PrivateCard: View {
+    let item: WidgetItem, def: PrivateWidget
     var body: some View {
-        let feed = Feeds.of(item, [Count].self), groups = Parkito.groups()
+        let feed = Feeds.of(item, [Count].self)
         if !SupaModel.shared.status.signedIn { NeedLogin() } else {
             Card {
-                if let v = feed.value {
-                    ForEach(Array(groups.enumerated()), id: \.offset) { g, group in
-                        let start = groups.prefix(g).map(\.rows.count).reduce(0, +)
+                if let v = feed.value, v.count == def.rows.count {
+                    ForEach(Array(def.groups.enumerated()), id: \.offset) { g, group in
+                        let start = def.groups.prefix(g).map(\.rows.count).reduce(0, +)
                         VStack(alignment: .leading, spacing: 1) { Text(group.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.primary.opacity(0.75)); ForEach(Array(group.rows.enumerated()), id: \.offset) { i, r in Row(r.label, v[start + i].n.map { Fmt.number(Double($0)) } ?? "–") } }
                     }
                     Hint(v.lazy.compactMap(\.error).first ?? "Refreshes every five minutes.")
                 } else { Hint(feed.error ?? "Loading…") }
-                Picker("On the tile", selection: Binding(get: { item.cfg["headline"].string ?? "tickets" }, set: { store.set(item.id, ["headline": .string($0)]) })) { Text("Open tickets").tag("tickets"); Text("Bookings today").tag("bookings") }.pickerStyle(.segmented).labelsHidden().accessibilityLabel("On the tile")
+                if def.headlines.count > 1 { Picker("On the tile", selection: Binding(get: { PrivateTile.headline(item, def).key }, set: { store.set(item.id, ["headline": .string($0)]) })) { ForEach(def.headlines, id: \.key) { Text($0.label).tag($0.key) } }.pickerStyle(.segmented).labelsHidden().accessibilityLabel("On the tile") }
             }
         }
     }

@@ -2,3 +2,4 @@ Mensola.xcodeproj/
 build/
 dist/
 .DS_Store
+private/

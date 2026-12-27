@@ -19,13 +19,13 @@ import SwiftUI
 private func setting<T>(_ key: WritableKeyPath<AppState, T>) -> Binding<T> { Binding(get: { store.state[keyPath: key] }, set: { v in store.update { $0[keyPath: key] = v } }) }
 
 struct SettingsView: View {
-    private let pages = [("Widgets", "square.grid.2x2"), ("Look", "paintpalette"), ("Position", "dock.rectangle"), ("Supabase", "cylinder.split.1x2"), ("About", "info.circle")]
+    private let pages = [("Widgets", "square.grid.2x2"), ("Look", "paintpalette"), ("Position", "dock.rectangle"), ("GitHub", "arrow.triangle.pull"), ("Supabase", "cylinder.split.1x2"), ("About", "info.circle")]
     var body: some View {
         @Bindable var model = SettingsWindow.shared
         NavigationSplitView {
             List(pages, id: \.0, selection: $model.page) { p in Label(p.0, systemImage: p.1) }.navigationSplitViewColumnWidth(180)
         } detail: {
-            Group { switch model.page { case "Look": LookPage(); case "Position": PositionPage(); case "Supabase": SupabasePage(); case "About": AboutPage(); default: WidgetsPage() } }
+            Group { switch model.page { case "Look": LookPage(); case "Position": PositionPage(); case "GitHub": GitHubPage(); case "Supabase": SupabasePage(); case "About": AboutPage(); default: WidgetsPage() } }
                 .formStyle(.grouped).navigationTitle(model.page ?? "Widgets")
         }.environment(\.locale, Fmt.locale)
     }
@@ -33,6 +33,8 @@ struct SettingsView: View {
 
 private struct WidgetsPage: View {
     @State private var deleting = false
+    @State private var code = ""
+    @State private var codeNote = ""
     var body: some View {
         let p = store.profile, items = p.widgets.filter { Widgets.info($0.type) != nil }
         Form {
@@ -47,11 +49,11 @@ private struct WidgetsPage: View {
             Section("On the bar") {
                 if items.isEmpty { Text("This bar is empty. Add something below.").foregroundStyle(.secondary) }
                 List {
-                    ForEach(items) { w in let info = Widgets.info(w.type)!
+                    ForEach(items) { w in if let info = Widgets.info(w.type) {
                         HStack { Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true); Label(info.name, systemImage: info.symbol); Spacer()
                             if !info.noCard { SizePicker(item: w).labelsHidden().frame(width: 110).accessibilityLabel("Size of \(info.name)") }
                             IconButton("xmark", "Remove \(info.name)") { store.remove(w.id) } }
-                            .accessibilityAction(named: "Move earlier") { store.step(w.id, -1) }.accessibilityAction(named: "Move later") { store.step(w.id, 1) }
+                            .accessibilityAction(named: "Move earlier") { store.step(w.id, -1) }.accessibilityAction(named: "Move later") { store.step(w.id, 1) } }
                     }.onMove { from, to in
                         guard let i = from.first, to != i, to != i + 1 else { return }
                         if to < items.count { store.arrange(items[i].id, beside: items[to].id, after: false) } else { store.arrange(items[i].id, beside: items[items.count - 1].id, after: true) }
@@ -63,7 +65,15 @@ private struct WidgetsPage: View {
                     HStack { Label { VStack(alignment: .leading) { Text(info.name); Text(info.about).font(.caption).foregroundStyle(.secondary) } } icon: { Image(systemName: info.symbol) }; Spacer(); Button("Add") { store.add(info.type) }.accessibilityLabel("Add \(info.name)") }
                 }
             }
+            Section {
+                HStack { SecureField("Widget code", text: $code, prompt: Text(verbatim: "mensola1.…")).onSubmit(addCode); Button("Add", action: addCode).disabled(code.isEmpty).accessibilityLabel("Add widget code") }
+                if !codeNote.isEmpty { Text(codeNote).foregroundStyle(.secondary) }
+                ForEach(PrivateWidgets.shared.list, id: \.type) { w in HStack { Label(w.name, systemImage: w.symbol ?? "lock"); Spacer(); Button("Remove") { PrivateWidgets.shared.remove(w.type); codeNote = "" }.accessibilityLabel("Remove \(w.name)") } }
+            } header: { Text("Private widgets") } footer: { Text("Someone who made a widget for you can share it as a code. It counts rows in your own Supabase project and can do nothing else.") }
         }
+    }
+    private func addCode() {
+        do { let w = try PrivateWidgets.shared.add(code); code = ""; codeNote = "\(w.name) is in the list above." } catch { codeNote = Problem.say(error) }
     }
 }
 
@@ -128,6 +138,34 @@ private struct PositionPage: View {
     private func apply() { room.leave(gap); gap = room.current }
 }
 
+private struct GitHubPage: View {
+    @State private var token = ""
+    @State private var note = ""
+    @State private var busy = false
+    var body: some View {
+        let s = GitHubModel.shared.status
+        Form {
+            if s.signedIn {
+                Section { LabeledContent("Connected as", value: s.login); Button("Disconnect") { Task { await GitHubModel.shared.signOut() } } }
+                    footer: { Text(s.kept ? "The token is kept in your keychain. To end its access completely, delete it on GitHub too." : "The keychain refused the token, so it lasts until you quit.") }
+            } else {
+                Section {
+                    SecureField("Token", text: $token, prompt: Text(verbatim: "github_pat_…")).onSubmit(go)
+                    HStack { Button("Connect", action: go).buttonStyle(.borderedProminent).disabled(busy || token.isEmpty); if busy { ProgressView().controlSize(.small) }; Text(note).foregroundStyle(.red) }
+                } footer: { Text("The GitHub inbox needs a token. The GitHub repo widget works without one for public repos, and with one for your private repos too. Mensola only reads, and sends the token to api.github.com only.") }
+                Section("Get a token") {
+                    HStack { VStack(alignment: .leading) { Text("Read-only token"); Text("Give it read access to pull requests, issues, commit statuses and checks. Covers one account or organisation, without notifications.").font(.caption).foregroundStyle(.secondary) }; Spacer(); Button("Create…") { openTarget("https://github.com/settings/personal-access-tokens/new") }.accessibilityLabel("Create a read-only token") }
+                    HStack { VStack(alignment: .leading) { Text("Classic token"); Text("Covers everything you can see, with notifications. GitHub also lets this kind write to your repos, so keep it safe.").font(.caption).foregroundStyle(.secondary) }; Spacer(); Button("Create…") { openTarget("https://github.com/settings/tokens/new?description=Mensola&scopes=repo,notifications") }.accessibilityLabel("Create a classic token") }
+                }
+            }
+        }.autocorrectionDisabled()
+    }
+    private func go() {
+        guard !busy else { return }; busy = true; note = ""
+        Task { do { try await GitHubModel.shared.signIn(token); token = "" } catch { note = Problem.say(error) }; busy = false }
+    }
+}
+
 private struct SupabasePage: View {
     @State private var url = ""
     @State private var key = ""
@@ -147,7 +185,7 @@ private struct SupabasePage: View {
                 Section {
                     TextField("Project address", text: $url, prompt: Text(verbatim: "https://your-project.supabase.co")); TextField("Publishable key", text: $key, prompt: Text("sb_publishable_…")); TextField("Email", text: $email, prompt: Text(verbatim: "you@company.com")).textContentType(.username); SecureField("Password", text: $password).onSubmit(go)
                     HStack { Button("Sign in", action: go).buttonStyle(.borderedProminent).disabled(busy); if busy { ProgressView().controlSize(.small) }; Text(note).foregroundStyle(.red) }
-                } footer: { Text("The Supabase and Parkito widgets read your project with your own login, so they only show what your account may see. The address and key are in the Supabase dashboard under Project Settings, API.") }
+                } footer: { Text("The Supabase widget reads your project with your own login, so it only shows what your account may see. The address and key are in the Supabase dashboard under Project Settings, API.") }
             }
         }.autocorrectionDisabled().onAppear { url = s.url; key = s.key; email = s.email }.onChange(of: s) { _, n in if url.isEmpty { url = n.url; key = n.key; email = n.email } }
     }
@@ -162,7 +200,7 @@ private struct AboutPage: View {
     var body: some View {
         Form {
             Section { LabeledContent("Mensola", value: appVersion); Text("Mensola is Italian for shelf. Press Control + Option + M anywhere to show or hide it, and right-click a tile to move or remove it.") }
-            Section("Your data") { Text("Everything is kept in one file on this Mac. There is no account and no tracking. Weather comes from Open-Meteo, exchange rates from Frankfurter and repo numbers from GitHub, and each is only contacted while you use that widget."); Button("Show in Finder") { store.flush(); NSWorkspace.shared.activateFileViewerSelecting([dataFolder.appendingPathComponent("state.json")]) } }
+            Section("Your data") { Text("Everything is kept in one file on this Mac. There is no account and no tracking. Weather comes from Open-Meteo and exchange rates from Frankfurter. GitHub, Supabase, calendars and live numbers use the accounts and addresses you add. Each is only contacted while you use that widget."); Button("Show in Finder") { store.flush(); NSWorkspace.shared.activateFileViewerSelecting([dataFolder.appendingPathComponent("state.json")]) } }
             Section { Button(copied ? "Copied" : "Copy diagnostics") { copyText(Diagnostics.text()); copied = true } } header: { Text("If something misbehaves") } footer: { Text("Copies a short technical report about the bar, your displays and full screen detection. It has none of your content.") }
         }
     }

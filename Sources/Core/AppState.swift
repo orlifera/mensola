@@ -70,7 +70,7 @@ struct AppState: Codable, Equatable {
         let apps: [JSON] = ["/System/Library/CoreServices/Finder.app", "/System/Applications/Notes.app", "/System/Applications/Mail.app", "/Applications/Safari.app"]
             .map { .object(["kind": .string("path"), "target": .string($0), "name": .string(Day.appName($0))]) }
         let day = Profile(name: "Everyday", widgets: [.init("clock", ["zones": .array([])]), .init("weather"), .init("launcher", ["items": .array(apps)]), .init("topapps"), .init("todos"), .init("focus"), .init("media"), .init("files"), .init("system")])
-        let work = Profile(name: "Work", widgets: [.init("clock", ["zones": .array([.string("America/New_York")])]), .init("calendar"), .init("launcher", ["items": .array([apps[0]])]), .init("supabase"), .init("crm"), .init("github"), .init("clipboard"), .init("calc"), .init("controls")])
+        let work = Profile(name: "Work", widgets: [.init("clock", ["zones": .array([.string("America/New_York")])]), .init("calendar"), .init("launcher", ["items": .array([apps[0]])]), .init("supabase"), .init("github"), .init("clipboard"), .init("calc"), .init("controls")])
         active = day.id; profiles = [day, work]
     }
     /// Every setting has a default, so files from any earlier version load.

@@ -37,8 +37,10 @@ struct TileView: View {
     @State private var fileOver = false
     @State private var size = CGSize.zero
 
-    var body: some View {
-        let info = Widgets.info(item.type)!, s = store.state, k = s.size, side = s.edge.isSide, tone = Theme.tone(info.tone, scheme)
+    /// Nothing for the moment between a private widget's code being removed and the bar being rebuilt.
+    var body: some View { if let info = Widgets.info(item.type) { tile(info) } }
+    @ViewBuilder private func tile(_ info: WidgetInfo) -> some View {
+        let s = store.state, k = s.size, side = s.edge.isSide, tone = Theme.tone(info.tone, scheme)
         let look = TileLook(scale: k, side: side, size: item.size ?? "regular", tone: tone), bare = info.bare(item)
         Group {
             if info.type == "divider" {

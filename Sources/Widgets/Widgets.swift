@@ -15,9 +15,11 @@ struct WidgetInfo {
 }
 
 @MainActor enum Widgets {
-    static let all: [WidgetInfo] = [ClockWidget.info, WeatherWidget.info, LauncherWidget.info, MostUsedWidget.info, TodoWidget.info, NoteWidget.info, FocusWidget.info, WaterWidget.info, MediaWidget.info, FilesWidget.info, SystemWidget.info, ControlsWidget.info, ClipboardWidget.info, CalculatorWidget.info, CalendarWidget.info, GitHubWidget.info, NumberWidget.info, SupabaseWidget.info, ParkitoWidget.info, dividerInfo, CountdownWidget.info, ColorWidget.info]
-    private static let byType = Dictionary(uniqueKeysWithValues: all.map { ($0.type, $0) })
-    static func info(_ type: String) -> WidgetInfo? { byType[type] }
+    static let builtIn: [WidgetInfo] = [ClockWidget.info, WeatherWidget.info, LauncherWidget.info, MostUsedWidget.info, TodoWidget.info, NoteWidget.info, FocusWidget.info, WaterWidget.info, MediaWidget.info, FilesWidget.info, SystemWidget.info, ControlsWidget.info, ClipboardWidget.info, CalculatorWidget.info, CalendarWidget.info, GitHubWidget.info, NumberWidget.info, InboxWidget.info, SupabaseWidget.info, dividerInfo, CountdownWidget.info, ColorWidget.info]
+    private static let byType = Dictionary(uniqueKeysWithValues: builtIn.map { ($0.type, $0) })
+    /// The built-in widgets and any a code has added.
+    static var all: [WidgetInfo] { builtIn + PrivateWidgets.shared.list.map(PrivateTile.info) }
+    static func info(_ type: String) -> WidgetInfo? { byType[type] ?? PrivateWidgets.shared.list.first { $0.type == type }.map(PrivateTile.info) }
     private static let dividerInfo = WidgetInfo(type: "divider", name: "Divider", about: "A thin line to separate groups of tiles", tone: 5, symbol: "line.diagonal", noCard: true)
 }
 

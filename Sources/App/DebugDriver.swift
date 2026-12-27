@@ -29,6 +29,10 @@ import AppKit
         case "fullscreenhide": store.update { $0.fullscreenHide = w[1] == "on" }
         case "look": store.edit(id(w[1])) { $0.size = w[2] }
         case "remove": store.remove(id(w[1]))
+        case "sample": GitHubModel.shared.showSample()
+        case "code": do { return "added " + (try PrivateWidgets.shared.add(w[1])).name } catch { return Problem.say(error) }
+        case "uncode": PrivateWidgets.shared.remove(w[1])
+        case "settingssize": NSApp.windows.first { $0.title == "Mensola settings" || $0.styleMask.contains(.titled) }?.setContentSize(CGSize(width: Double(w[1])!, height: Double(w[2])!))
         case "add": store.update { s in if let i = s.profiles.firstIndex(where: { $0.id == s.active }) { s.profiles[i].widgets.append(WidgetItem(w[1])) } }
         case "arrange": store.arrange(id(w[1]), beside: id(w[2]), after: true)
         case "resizecheck": // changes the tiles and lays out at once, 40 times; the content must stay as wide as the window
