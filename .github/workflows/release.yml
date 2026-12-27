@@ -14,6 +14,9 @@ jobs:
       - run: brew install xcodegen
       - name: Test
         run: xcodegen generate --quiet && xcodebuild -project Mensola.xcodeproj -scheme Mensola -derivedDataPath build -destination 'platform=macOS' test
+      # The optimiser can break what a Debug build gets right, so the build people get is tested too.
+      - name: Test the optimised build
+        run: xcodebuild -project Mensola.xcodeproj -scheme Mensola -configuration Release -derivedDataPath build -destination 'platform=macOS' test
       - name: Build, sign and zip
         env:
           REF: ${{ github.ref }}

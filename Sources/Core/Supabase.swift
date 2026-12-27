@@ -114,10 +114,14 @@ actor SupabaseClient {
         cache = cache.filter { Date.now.timeIntervalSince($0.value.at) < 60 }; cache[address] = (.now, n); return n
     }
     /// One answer per question, so one bad table does not blank the rest.
+    /// Plain tasks, not a task group of (index, Count) pairs: optimised builds by Swift 6.4 lost the index there and put every answer in the first place.
     func counts(_ list: [CountQuery]) async -> [Count] {
-        await withTaskGroup(of: (Int, Count).self) { g in
-            for (i, q) in list.enumerated() { g.addTask { do { return (i, Count(n: try await self.count(q), error: nil)) } catch { return (i, Count(n: nil, error: Problem.say(error))) } } }
-            var out = [Count](repeating: Count(), count: list.count); for await (i, c) in g { out[i] = c }; return out
-        }
+        let tasks = list.map { q in Task { await self.answer(q) } }
+        return await withTaskCancellationHandler {
+            var out: [Count] = []; for t in tasks { out.append(await t.value) }; return out
+        } onCancel: { tasks.forEach { $0.cancel() } }
+    }
+    private func answer(_ q: CountQuery) async -> Count {
+        do { let n = try await count(q); return Count(n: n, error: nil) } catch { return Count(n: nil, error: Problem.say(error)) }
     }
 }
