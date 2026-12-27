@@ -7,7 +7,7 @@
 **A second dock for your Mac, made of small live widgets.**
 
 Weather, tasks, a focus timer, your GitHub reviews and more, in one bar at the edge of the screen.<br>
-Native Swift, Liquid Glass, under 2 MB to download.
+Native Swift, Liquid Glass, about 2 MB to download.
 
 [**Download**](https://github.com/orlifera/mensola/releases/latest) · [Widgets](#widgets) · [GitHub](#github) · [Privacy](#privacy) · [Build it](#build-it)
 
