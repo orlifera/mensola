@@ -27,7 +27,7 @@ SIZE=$(stat -f %z "$OUT/Mensola.zip" | awk '{printf "%.1f", $1/1000000}')
 
 sed -e "s/SHA_PLACEHOLDER/$SHA/g" -e "s/SIZE_MB/$SIZE/g" -e "s/Mensola VERSION/Mensola $VERSION/g" \
   site/index.html > "$OUT/index.html"
-cp site/icon.png site/*.jpg site/nunito.woff2 "$OUT/"
+cp site/icon.png site/*.jpg site/marcellus.woff2 "$OUT/"
 echo "Built $OUT with Mensola $VERSION ($SIZE MB)"
 
 [ "${DRY_RUN:-}" = 1 ] && exit 0
