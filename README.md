@@ -72,6 +72,8 @@ Press <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>M</kbd> to show or hide the 
 
 <img src="docs/images/settings.png" width="640" alt="The settings window, where you add and arrange widgets">
 
+**Goes well with** [Lanterna](https://github.com/orlifera/lanterna): it dims every window but the one you use, and more so while Mensola's focus timer runs.
+
 ## GitHub
 
 <img src="docs/images/github.png" alt="The GitHub inbox card with reviews, pull requests and their checks">

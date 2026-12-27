@@ -51,6 +51,12 @@ final class CoreTests: XCTestCase {
         u = Usage.add(u, day: "2026-12-25", ["/B.app": 5]); XCTAssertEqual(u["2026-12-25"]?["/B.app"], 15)
         XCTAssertEqual(Set(Usage.add(u, day: "2026-12-31", [:]).keys), ["2026-12-25", "2026-12-31"]); XCTAssertEqual(Set(Usage.add(u, day: "2027-1-1", [:]).keys), ["2027-1-1"])
     }
+    /// Lanterna (github.com/orlifera/lanterna) reads the focus timer from state.json, so these names and the milliseconds have to stay.
+    func testFocusFormatForLanterna() throws {
+        let f = folder(), s = Store(folder: f); s.update { $0.data.focus.running = true; $0.data.focus.endsAt = 1766700000123 }; s.flush()
+        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: f.appendingPathComponent("state.json"))) as? [String: Any], focus = (all?["data"] as? [String: Any])?["focus"] as? [String: Any]
+        XCTAssertEqual(focus?["running"] as? Bool, true); XCTAssertEqual(focus?["endsAt"] as? Double, 1766700000123)
+    }
     func testWaterReminder() {
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; let noon = c.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 12))!
         var w = Water(); XCTAssertFalse(w.reminderDue(noon, calendar: c)); w.every = 60; w.last = noon.ms - 61 * 60000; XCTAssertTrue(w.reminderDue(noon, calendar: c))
