@@ -34,7 +34,7 @@ The Parkito widget shows support tickets and reservations. It reads `pkt_support
 
 ## Keep windows clear of the bar
 
-macOS has no way for an app to reserve screen space. If you use Rectangle, Settings > Position > Room for the bar sets the gap you choose and restarts Rectangle. By hand, for a bar at the bottom at Medium size:
+macOS has no way for an app to reserve screen space. If you use Rectangle, Settings > Position > Room for the bar sets the gap you choose, or keeps it matched to the bar's size, and restarts Rectangle. By hand, for a bar at the bottom at Medium size:
 
     defaults write com.knollsoft.Rectangle screenEdgeGapBottom -int 102
 
