@@ -51,7 +51,7 @@
   .glass > * { position: relative; z-index: 1; }
 
   /* The shelf. It stays where it is, whatever goes by behind it. */
-  .shelf { position: fixed; z-index: 10; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 20px); border-radius: 28px; --tint: rgba(22, 20, 24, .5); transition: background-color .3s; }
+  .shelf { position: fixed; z-index: 10; left: 0; right: 0; bottom: 16px; width: fit-content; margin-inline: auto; max-width: calc(100% - 20px); border-radius: 28px; --tint: rgba(22, 20, 24, .5); transition: background-color .3s; }
   .shelf.up { bottom: auto; top: 16px; }
   .tiles { display: flex; gap: 8px; padding: 8px; overflow-x: auto; scrollbar-width: none; border-radius: inherit; }
   .tiles::-webkit-scrollbar { display: none; }
@@ -62,11 +62,32 @@
   .tile b { font: 700 25px/1.15 ui-rounded, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   .tile small { font-size: 13px; line-height: 1.35; white-space: nowrap; }
   .tile[hidden] { display: none; }
+  .tile { position: relative; overflow: hidden; color: inherit; } .tile > * { position: relative; }
+  .tile:has(> [aria-expanded=true]) { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .8); }
+  .ic { width: 20px; height: 20px; flex: none; color: var(--ic, #c3b5ff); } .tile b .ic { width: 22px; height: 22px; vertical-align: -3px; }
+  .tile b .ic.moon { color: #ffe27a; margin-left: 6px; } .tile b .ic.pull { margin: 0 4px 0 -4px; }
+  .ic.todo { color: #6fe39a; } .ic.drop, .ic.clock, .ic.date { color: #7cc0ff; }
+  .tile.media { flex-direction: row; align-items: center; gap: 6px; padding: 0 8px 0 11px; cursor: default; } .tile.media:active { transform: none; }
+  .open { display: flex; align-items: center; gap: 11px; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; height: 100%; }
+  .open strong { display: block; width: 134px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; line-height: 1.3; } .open small { display: block; }
+  .art { width: 48px; height: 48px; border-radius: 9px; }
+  .ctl { display: flex; } .ctl button { border: 0; background: none; width: 32px; height: 40px; padding: 0; border-radius: 12px; cursor: pointer; display: grid; place-items: center; } .ctl button:hover { background: rgba(255, 255, 255, .18); } .ctl .ic { width: 18px; height: 18px; color: inherit; }
+  .tile.system { gap: 2px; } .meter { display: flex; align-items: center; gap: 7px; font-size: 12px; line-height: 1.4; } .meter > span:first-child { width: 27px; } .meter > span:last-child { width: 31px; text-align: right; font-variant-numeric: tabular-nums; }
+  .meter > i { width: 54px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .22); overflow: hidden; } .meter > i > i { display: block; height: 100%; border-radius: 3px; background: var(--ic, #c3b5ff); transition: width .8s; }
+  .tile > .level { position: absolute; inset: auto 0 0; background: rgba(74, 160, 255, .5); transition: height .5s cubic-bezier(.3, .75, .2, 1); }
   .shelf :focus-visible, .card :focus-visible { outline-color: #fff; outline-offset: -3px; }
-  .card { position: fixed; z-index: 11; bottom: 114px; left: 0; width: 304px; max-width: calc(100% - 24px); border-radius: 26px; padding: 18px 20px 20px; font-size: 15px; line-height: 1.4; --tint: rgba(22, 20, 24, .42); }
+  .card { position: fixed; z-index: 11; bottom: 114px; left: 0; width: 304px; max-width: calc(100% - 24px); border-radius: 26px; font-size: 15px; line-height: 1.4; --tint: rgba(22, 20, 24, .42); }
   .up ~ .card { bottom: auto; top: 114px; }
   .card[hidden] { display: none; }
-  .card h3 { margin: 0 0 10px; font: 600 16px/1.3 -apple-system, system-ui, sans-serif; }
+  .head { display: flex; align-items: center; gap: 10px; padding: 13px 12px 11px 18px; border-bottom: 1px solid rgba(255, 255, 255, .18); }
+  .card h3 { flex: 1; margin: 0; font: 600 17px/1.3 -apple-system, system-ui, sans-serif; }
+  .x { border: 0; background: none; width: 30px; height: 30px; padding: 0; border-radius: 15px; cursor: pointer; display: grid; place-items: center; } .x:hover { background: rgba(255, 255, 255, .18); } .x .ic { width: 14px; height: 14px; color: inherit; }
+  .in { padding: 13px 18px 18px; max-height: calc(100vh - 200px); overflow-y: auto; border-radius: 0 0 26px 26px; }
+  .card strong { font-size: 16px; } .hint { font-size: 14px; opacity: .85; }
+  .day { align-items: center; gap: 9px; } .day .when { flex: 1; white-space: nowrap; } .day small { opacity: .85; font-size: 12.5px; }
+  .in ul { list-style: none; margin: 2px 0 8px; padding: 0; } .in li { display: flex; gap: 10px; padding: 3px 0; line-height: 1.3; } .in li .ic { width: 15px; height: 15px; margin-top: 3px; color: inherit; } .in li small { display: block; font-size: 12.5px; opacity: .85; }
+  .in .part + .hint { margin-top: 6px; } .cover { width: 100%; border-radius: 14px; margin-bottom: 12px; }
+  .task { display: flex; align-items: center; } .task label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .row { display: flex; justify-content: space-between; padding: 4px 0; } .row b { font-variant-numeric: tabular-nums; }
   .huge { font: 700 52px/1.1 ui-rounded, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   .card label { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; }
@@ -75,15 +96,18 @@
   .card input[type=text] { width: 100%; font: inherit; color: inherit; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .45); border-radius: 12px; padding: 8px 12px; margin-bottom: 6px; }
   .card input::placeholder { color: inherit; opacity: .8; }
   .btns { display: flex; gap: 8px; margin-top: 14px; }
+  .btns[hidden] { display: none; }
   .btns button { border: 0; border-radius: 17px; padding: 6px 16px; background: rgba(255, 255, 255, .2); cursor: pointer; }
   .btns button:hover { background: rgba(255, 255, 255, .32); }
   .light .shelf, .light .card { --tint: rgba(255, 255, 255, .66); --dim: 1; color: #17161a; }
   .light .tile { background: rgba(255, 255, 255, .5); } .light .tile:hover, .light .tile[aria-expanded=true] { background: rgba(255, 255, 255, .85); }
   .light .btns button { background: rgba(0, 0, 0, .1); } .light .card input[type=text] { border-color: rgba(0, 0, 0, .5); }
+  .light .shelf, .light .card { --ic: #5a48d6; --cloud: #8794a8; } .light .ic.todo { color: #187a3c; } .light .ic.drop, .light .ic.clock, .light .ic.date { color: #0a62c9; } .light .tile b .ic.moon { color: #9a6a00; }
+  .light .head { border-color: rgba(0, 0, 0, .14); } .light .meter > i { background: rgba(0, 0, 0, .14); } .light .ctl button:hover, .light .x:hover { background: rgba(0, 0, 0, .1); } .light .tile:has(> [aria-expanded=true]) { background: rgba(255, 255, 255, .85); }
   .light .shelf :focus-visible, .light .card :focus-visible { outline-color: #17161a; }
   .vivid .shelf .tile { color: #fff; background: #0a5fe0; }
-  .vivid .shelf .tile[data-card=weather] { background: #0b6b85; } .vivid .shelf .tile[data-card=todo] { background: #35c763; color: #04260f; }
-  .vivid .shelf .tile[data-card=timer] { background: #ff6358; color: #2a0300; } .vivid .shelf .tile[data-card=water] { background: #5553d6; } .vivid .shelf .tile[data-card=count] { background: #ffb224; color: #2b1a00; }
+  .vivid .shelf .weather { background: #0b6b85; } .vivid .shelf .todo { background: #35c763; color: #04260f; } .vivid .shelf .timer { background: #ff6358; color: #2a0300; } .vivid .shelf .count { background: #ffb224; color: #2b1a00; }
+  .vivid .shelf .media, .vivid .shelf .github, .vivid .shelf .system { background: #5553d6; } .vivid .shelf .tile { --ic: #fff; }
 
   /* Three profiles, side by side */
   .stage { position: relative; height: 100svh; min-height: 700px; overflow: hidden; background: #000; }
@@ -164,7 +188,7 @@
   }
   @media (max-width: 480px) {
     body { font-size: 17px; }
-    .shelf { border-radius: 25px; } .tile { height: 62px; min-width: 80px; padding: 0 13px; border-radius: 17px; } .tile b { font-size: 21px; }
+    .shelf { border-radius: 25px; } .tile { height: 62px; min-width: 80px; padding: 0 13px; border-radius: 17px; } .art { width: 42px; height: 42px; } .tile b { font-size: 21px; }
     .card { bottom: 104px; } .up ~ .card { top: 104px; }
   }
   @media (prefers-reduced-transparency: reduce) { .glass { --tint: #26241f !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } .light .shelf, .light .card { --tint: #f4f2ee !important; } }
@@ -177,13 +201,13 @@
   <div class="track" id="track">
     <div class="scene s1"><div class="title glass">
       <h1>A shelf of widgets for your Mac</h1>
-      <p>Mensola is a widget bar made of Liquid Glass. The time, the weather, your tasks and a timer sit at the edge of the screen, with 22 widgets to choose from. Click one to open it.</p>
+      <p>Mensola is a widget bar made of Liquid Glass. The time, the weather, your music and your tasks sit at the edge of the screen, with 22 widgets to choose from. The one below works, so click around.</p>
       <div class="acts"><a class="get" href="Mensola.zip" download>Download for Mac</a><button class="link" data-go="1">Switch to Focus</button></div>
       <p class="small">Free, SIZE_MB MB. For macOS 14 or later, with Liquid Glass from macOS 26.</p>
     </div></div>
     <div class="scene s2" inert><div class="title glass">
       <h2>Only what you need</h2>
-      <p>This is another profile. It has a timer, your tasks and nothing else. Keep one shelf for work and another for the rest of the day.</p>
+      <p>This is another profile. It has a timer, your tasks, some music and GitHub. Keep one shelf for work and another for the rest of the day.</p>
       <div class="acts"><button class="link" data-go="2">Switch to Evening</button><button class="link" data-go="0">Back to Morning</button></div>
     </div></div>
     <div class="scene s3" inert><div class="title glass">
@@ -195,20 +219,49 @@
   <div class="profiles glass" role="group" aria-label="Profile"><button data-go="0" aria-pressed="true">Morning</button><button data-go="1" aria-pressed="false">Focus</button><button data-go="2" aria-pressed="false">Evening</button></div>
 </header>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></g></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M19.2 4.8l-1.8 1.8M6.6 17.4l-1.8 1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 0 11 11.500A8 8 0 0 1 10 3Z" fill="currentColor"/><path d="m18 2 .9 2.400L21.300 5.300l-2.400.9L18 8.600l-.9-2.400-2.400-.9 2.400-.9Z" fill="currentColor"/></symbol>
+  <symbol id="i-partly" viewBox="0 0 24 24"><circle cx="15.500" cy="8.500" r="4.500" fill="#ffd24a"/><path d="M15.500 1.500v1.300M22.500 8.500h-1.300M20.500 3.500l-1 1M10.500 3.500l1 1" stroke="#ffd24a" stroke-width="1.600" stroke-linecap="round"/><path d="M6.500 20a4.500 4.500 0 0 1-.3-9 5.500 5.500 0 0 1 10.400 1.200A4 4 0 0 1 16.500 20Z" fill="var(--cloud, #fff)"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.500 19a4.800 4.800 0 0 1-.3-9.500 6 6 0 0 1 11.500 1.300A4.200 4.200 0 0 1 17.500 19Z" fill="var(--cloud, #fff)"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M6.500 15a4.500 4.500 0 0 1-.3-9 6 6 0 0 1 11.500 1.200A4 4 0 0 1 17.500 15Z" fill="var(--cloud, #fff)"/><path d="m8 18-1 3m5.500-3-1 3m5.500-3-1 3" stroke="#6bb8ff" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-pull" viewBox="0 0 24 24"><path d="M9 21.500V3.500M5 7.500l4-4.500 4 4.500M9 12c0 5 3.500 7.500 8 8" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-todo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7h9M12 17h9M3 7l2 2 3.500-4"/><circle cx="5.500" cy="17" r="2.300"/></g></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.500c3.500 4.500 6.500 8 6.500 12a6.500 6.500 0 0 1-13 0c0-4 3-7.500 6.500-12Z" fill="currentColor"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 17.500V5l10-2v12.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.500" cy="17.500" r="3" fill="currentColor"/><circle cx="16.500" cy="15.500" r="3" fill="currentColor"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2.500"/><path d="M10 2.500V6m4-3.500V6m-4 12v3.500m4-3.500v3.500M2.500 10H6m-3.500 4H6m12-4h3.500M18 14h3.500"/></g><rect x="10" y="10" width="4" height="4" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-date" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9.500h18M8 2.500v4m8-4v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M12 5.500v13L2.500 12ZM21.500 5.500v13L12 12Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M12 5.500v13l9.500-6.500ZM2.500 5.500v13L12 12Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.500" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.500" fill="currentColor"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#5fe08a"/><path d="m7 12.500 3.500 3.500L17 8.500" fill="none" stroke="#0a3a1a" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ff8580"/><path d="m8 8 8 8m0-8-8 8" stroke="#4a0805" stroke-width="2.400" stroke-linecap="round"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffd766"/><path d="M12 6v6.500H7.500" fill="none" stroke="#4a3500" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+</defs></svg>
 <div class="shelf glass" id="shelf" role="group" aria-label="A working copy of Mensola"><div class="tiles">
-  <button class="tile" data-card="clock" data-in="02" aria-expanded="false"><b id="t">00:00</b><small id="d">Today</small></button>
-  <button class="tile" data-card="timer" data-in="1" aria-expanded="false" hidden><b id="f1">25:00</b><small>Focus</small></button>
-  <button class="tile" data-card="weather" data-in="02" aria-expanded="false"><b>0°</b><small>Kyoto</small></button>
-  <button class="tile" data-card="todo" data-in="012" aria-expanded="false"><b id="left">2</b><small id="next">Water the plants</small></button>
-  <button class="tile" data-card="water" data-in="0" aria-expanded="false"><b id="w1">3/8</b><small>glasses</small></button>
-  <button class="tile" data-card="count" data-in="02" aria-expanded="false"><b id="c1">5</b><small id="c2">days to New Year</small></button>
+  <button class="tile clock" data-card="clock" data-in="02" aria-expanded="false"><b id="t">00:00</b><small id="d">Today</small></button>
+  <button class="tile timer" data-card="timer" data-in="1" aria-expanded="false" hidden><b id="f1">25:00</b><small>Focus</small></button>
+  <button class="tile weather" data-card="weather" data-in="02" aria-expanded="false"><b>0°<svg class="ic moon" aria-hidden="true"><use id="sky" href="#i-moon"/></svg></b><small>Kyoto</small></button>
+  <div class="tile media" data-in="012"><button class="open" data-card="media" aria-expanded="false"><img class="art" src="cover-1.webp" width="48" height="48" alt=""><span><strong data-song>Gymnopédie No. 1</strong><small data-by>Erik Satie</small></span></button><div class="ctl "><button data-play="-1" aria-label="Previous track"><svg class="ic prev" aria-hidden="true"><use href="#i-prev"/></svg></button><button data-play="0" aria-label="Pause"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button><button data-play="1" aria-label="Next track"><svg class="ic next" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
+  <button class="tile todo" data-card="todo" data-in="012" aria-expanded="false"><b id="left">2</b><small id="next">Water the plants</small></button>
+  <button class="tile github" data-card="github" data-in="01" aria-expanded="false"><b><svg class="ic pull" aria-hidden="true"><use href="#i-pull"/></svg>2</b><small>to review, 1 failing</small></button>
+  <button class="tile water" data-card="water" data-in="0" aria-expanded="false"><i class="level" id="level"></i><b id="w1">3/8</b><small>glasses</small></button>
+  <button class="tile system" data-card="system" data-in="02" aria-expanded="false"><span class="meter"><span>CPU</span><i><i id="cpui" style="width:11%"></i></i><span id="cpu">11%</span></span><span class="meter"><span>Mem</span><i><i id="memi" style="width:47%"></i></i><span id="mem">47%</span></span><span class="meter"><span>Bat</span><i><i id="bati" style="width:82%"></i></i><span id="bat">82%</span></span></button>
+  <button class="tile count" data-card="count" data-in="2" aria-expanded="false" hidden><b id="c1">5</b><small id="c2">days to New Year</small></button>
 </div></div>
-<div class="card glass" id="clock" role="group" aria-label="Clock" hidden><div><h3>Clock</h3><div id="zones"></div></div></div>
-<div class="card glass" id="weather" role="group" aria-label="Weather" hidden><div><h3>Clear in Kyoto</h3><div class="row"><span>Today</span><b>5° / -1°</b></div><div class="row"><span>Tomorrow</span><b>9° / -2°</b></div><div class="row"><span>The day after</span><b>10° / 3°</b></div></div></div>
-<div class="card glass" id="todo" role="group" aria-label="To-do" hidden><div><h3>To-do</h3><form id="add"><input type="text" aria-label="New task" placeholder="Add a task and press Return" maxlength="60"></form><div id="list"></div></div></div>
-<div class="card glass" id="timer" role="group" aria-label="Focus timer" hidden><div><h3>Focus timer</h3><div class="huge" id="f2">25:00</div><div class="btns"><button id="start">Start</button><button id="again">Reset</button></div></div></div>
-<div class="card glass" id="water" role="group" aria-label="Water" hidden><div><h3>Water</h3><div class="huge" id="w2">3/8</div><div class="btns"><button id="more">Add a glass</button><button id="less">Take one back</button></div></div></div>
-<div class="card glass" id="count" role="group" aria-label="Countdown" hidden><div><h3>Countdown</h3><div class="huge" id="c3">5</div><span id="c4">days to New Year</span></div></div>
+<div class="card glass" id="clock" role="group" aria-label="Clock" hidden><div><div class="head"><svg class="ic clock" aria-hidden="true"><use href="#i-clock"/></svg><h3>Clock</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><div id="zones"></div></div></div></div>
+<div class="card glass" id="weather" role="group" aria-label="Weather" hidden><div><div class="head"><svg class="ic partly" aria-hidden="true"><use href="#i-partly"/></svg><h3>Weather</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><strong>Kyoto</strong><p class="hint">Clear, wind 3 km/h</p><div class="row day"><svg class="ic partly" aria-hidden="true"><use href="#i-partly"/></svg><span class="when"></span><small>6% rain</small><b>5° / -1°</b></div><div class="row day"><svg class="ic partly" aria-hidden="true"><use href="#i-partly"/></svg><span class="when"></span><small></small><b>9° / -2°</b></div><div class="row day"><svg class="ic partly" aria-hidden="true"><use href="#i-partly"/></svg><span class="when"></span><small>20% rain</small><b>10° / 3°</b></div><div class="row day"><svg class="ic cloud" aria-hidden="true"><use href="#i-cloud"/></svg><span class="when"></span><small>4% rain</small><b>9° / 2°</b></div><div class="row day"><svg class="ic rain" aria-hidden="true"><use href="#i-rain"/></svg><span class="when"></span><small>99% rain</small><b>10° / -1°</b></div></div></div></div>
+<div class="card glass" id="media" role="group" aria-label="Now playing" hidden><div><div class="head"><svg class="ic note" aria-hidden="true"><use href="#i-note"/></svg><h3>Now playing</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><img class="cover" src="cover-1.webp" width="440" height="440" alt="" loading="lazy"><strong data-song>Gymnopédie No. 1</strong><p class="hint"><span data-by>Erik Satie</span>, in Spotify</p></div></div></div>
+<div class="card glass" id="todo" role="group" aria-label="To-do" hidden><div><div class="head"><svg class="ic todo" aria-hidden="true"><use href="#i-todo"/></svg><h3>To-do</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><form id="add"><input type="text" aria-label="New task" placeholder="Add a task and press Return" maxlength="60"></form><div id="list"></div><div class="btns" id="tidy"><button>Clear finished</button></div></div></div></div>
+<div class="card glass" id="github" role="group" aria-label="GitHub inbox" hidden><div><div class="head"><svg class="ic pull" aria-hidden="true"><use href="#i-pull"/></svg><h3>GitHub inbox</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><div class="row part"><b>Waiting for your review</b><b>2</b></div><ul><li><svg class="ic" role="img" aria-label="Checks passed"><use href="#i-ok"/></svg><span>Add dark mode to the invoice page<small>acme/billing #482</small></span></li><li><svg class="ic" role="img" aria-label="Checks running"><use href="#i-wait"/></svg><span>Speed up the search index<small>acme/search #119</small></span></li></ul><div class="row part"><b>Your pull requests</b><b>3</b></div><ul><li><svg class="ic" role="img" aria-label="Checks passed"><use href="#i-ok"/></svg><span>Let people export their data<small>acme/web #1204</small></span></li><li><svg class="ic" role="img" aria-label="Checks failed"><use href="#i-bad"/></svg><span>Retry failed webhooks<small>acme/api #877</small></span></li><li><svg class="ic" role="img" aria-label="Checks passed"><use href="#i-ok"/></svg><span>Update the onboarding copy<small>acme/web #1198</small></span></li></ul><div class="row part"><b>Assigned to you</b><b>1</b></div><ul><li><svg class="ic" role="img" aria-label="No checks"><use href="#i-none"/></svg><span>Totals are off by one cent<small>acme/billing #475</small></span></li></ul><div class="row part"><b>Unread notifications</b><b>6</b></div><p class="hint">These projects are made up.</p></div></div></div>
+<div class="card glass" id="timer" role="group" aria-label="Focus timer" hidden><div><div class="head"><svg class="ic clock" aria-hidden="true"><use href="#i-clock"/></svg><h3>Focus timer</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><div class="huge" id="f2">25:00</div><div class="btns"><button id="start">Start</button><button id="again">Reset</button></div></div></div></div>
+<div class="card glass" id="water" role="group" aria-label="Water" hidden><div><div class="head"><svg class="ic drop" aria-hidden="true"><use href="#i-drop"/></svg><h3>Water</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><div class="huge" id="w2">3 of 8</div><div class="btns"><button id="more">Add a glass</button><button id="less">Undo</button></div></div></div></div>
+<div class="card glass" id="system" role="group" aria-label="System" hidden><div><div class="head"><svg class="ic chip" aria-hidden="true"><use href="#i-chip"/></svg><h3>System</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><div class="row"><span>Processor</span><b id="cpu2">11%</b></div><div class="row"><span>Memory in use</span><b>7.5 of 16 GB</b></div><div class="row"><span>Disk free</span><b>212 GB of 494 GB</b></div><div class="row"><span>Battery</span><b>82%</b></div><div class="row"><span>On for</span><b>3d 4h</b></div></div></div></div>
+<div class="card glass" id="count" role="group" aria-label="Countdown" hidden><div><div class="head"><svg class="ic date" aria-hidden="true"><use href="#i-date"/></svg><h3>Countdown</h3><button class="x" aria-label="Close"><svg class="ic x" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="in"><div class="huge" id="c3">5</div><span id="c4">days to New Year</span></div></div></div>
 
 <main>
 <section class="wrap">
@@ -326,7 +379,7 @@
     at = n; shut(); $('track').style.setProperty('--at', n); look();
     scenes.forEach(function (s, i) { s.inert = i !== n; });
     all('.profiles button').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.go === n); });
-    all('.tile').forEach(function (t) { t.hidden = t.dataset.in.indexOf(n) < 0; });
+    all('[data-in]').forEach(function (t) { t.hidden = t.dataset.in.indexOf(n) < 0; });
     if (focus) scenes[n].querySelector('a, button').focus({ preventScroll: true });
   }
   all('[data-go]').forEach(function (b) { b.addEventListener('click', function () { go(+b.dataset.go, !!b.closest('.scene')); }); });
@@ -335,11 +388,27 @@
 
   // Cards
   function shut() { if (open) { open.setAttribute('aria-expanded', 'false'); $(open.dataset.card).hidden = true; open = null; } }
-  function place() { if (!open) return; var c = $(open.dataset.card), r = open.getBoundingClientRect(); c.style.left = Math.max(12, Math.min(root.clientWidth - c.offsetWidth - 12, r.left + r.width / 2 - c.offsetWidth / 2)) + 'px'; }
-  all('.tile').forEach(function (t) { t.addEventListener('click', function () { var same = open === t; shut(); if (!same) { open = t; t.setAttribute('aria-expanded', 'true'); $(t.dataset.card).hidden = false; place(); } }); });
+  function place() { if (!open) return; var c = $(open.dataset.card), r = open.closest('.tile').getBoundingClientRect(); c.style.left = Math.max(12, Math.min(root.clientWidth - c.offsetWidth - 12, r.left + r.width / 2 - c.offsetWidth / 2)) + 'px'; }
+  all('[data-card]').forEach(function (t) { t.addEventListener('click', function () { var same = open === t; shut(); if (!same) { open = t; t.setAttribute('aria-expanded', 'true'); $(t.dataset.card).hidden = false; place(); } }); });
+  all('.x').forEach(function (b) { b.addEventListener('click', function () { var t = open; shut(); if (t) t.focus(); }); });
   document.addEventListener('click', function (e) { if (open && !e.target.closest('.card, .tile')) shut(); });
   addEventListener('keydown', function (e) { if (e.key === 'Escape' && open) { var t = open; shut(); t.focus(); } });
   addEventListener('resize', place); document.querySelector('.tiles').addEventListener('scroll', place);
+
+  // Now playing, and a processor that is never quite still
+  var songs = [['Gymnopédie No. 1', 'Erik Satie'], ['Clair de lune', 'Claude Debussy'], ['Pavane', 'Gabriel Fauré']], song = 0, on = true, cpu = 11;
+  function play(n) {
+    if (n) { song = (song + n + 3) % 3; on = true; } else on = !on;
+    all('[data-song]').forEach(function (e) { e.textContent = songs[song][0]; }); all('[data-by]').forEach(function (e) { e.textContent = songs[song][1]; });
+    all('.art, .cover').forEach(function (e) { e.src = 'cover-' + (song + 1) + '.webp'; });
+    var b = document.querySelector('[data-play="0"]'); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.querySelector('use').setAttribute('href', on ? '#i-pause' : '#i-play');
+  }
+  all('[data-play]').forEach(function (b) { b.addEventListener('click', function () { play(+b.dataset.play); }); });
+  setInterval(function () { cpu = Math.max(4, Math.min(46, Math.round(cpu + (Math.random() - .5) * 18))); $('cpu').textContent = $('cpu2').textContent = cpu + '%'; $('cpui').style.width = cpu + '%'; }, 2500);
+
+  // Weather: today, tomorrow and three dates
+  all('.when').forEach(function (e, i) { e.textContent = ['Today', 'Tomorrow'][i] || new Date(Date.now() + i * 864e5).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); });
+  var hour = +new Date().toLocaleTimeString('en-GB', { hour: '2-digit', timeZone: 'Asia/Tokyo' }).slice(0, 2); $('sky').setAttribute('href', hour > 6 && hour < 17 ? '#i-sun' : '#i-moon');
 
   // Clock and countdown
   var zones = [['Here'], ['Kyoto', 'Asia/Tokyo'], ['Lisbon', 'Europe/Lisbon'], ['New York', 'America/New_York']];
@@ -354,8 +423,15 @@
 
   // To-do
   var todos = [['Water the plants', false], ['Book the train', false], ['Call the framer', true]];
-  function draw() { var rest = todos.filter(function (t) { return !t[1]; }), s = rest.length ? rest[0][0] : 'Nothing to do'; $('left').textContent = rest.length; $('next').textContent = s.length > 20 ? s.slice(0, 19) + '…' : s; place(); }
-  function line(t) { var l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'); i.type = 'checkbox'; i.checked = t[1]; s.textContent = t[0]; i.addEventListener('change', function () { t[1] = i.checked; draw(); }); l.append(i, s); $('list').append(l); }
+  function draw() { var rest = todos.filter(function (t) { return !t[1]; }), s = rest.length ? rest[0][0] : 'Nothing to do'; $('left').textContent = rest.length; $('tidy').hidden = rest.length === todos.length; $('next').textContent = s.length > 20 ? s.slice(0, 19) + '…' : s; place(); }
+  function line(t) {
+    var d = document.createElement('div'), l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'), x = document.createElement('button');
+    d.className = 'task'; i.type = 'checkbox'; i.checked = t[1]; s.textContent = t[0]; x.className = 'x'; x.setAttribute('aria-label', 'Delete ' + t[0]); x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>';
+    i.addEventListener('change', function () { t[1] = i.checked; draw(); });
+    x.addEventListener('click', function (e) { e.stopPropagation(); todos.splice(todos.indexOf(t), 1); d.remove(); draw(); $('add').elements[0].focus(); });
+    l.append(i, s); d.append(l, x); $('list').append(d);
+  }
+  $('tidy').addEventListener('click', function () { todos = todos.filter(function (t) { return !t[1]; }); $('list').textContent = ''; todos.forEach(line); draw(); $('add').elements[0].focus(); });
   todos.forEach(line); draw();
   $('add').addEventListener('submit', function (e) { e.preventDefault(); var f = e.target.elements[0], v = f.value.trim(); if (!v || todos.length > 5) return; var t = [v, false]; todos.push(t); line(t); f.value = ''; draw(); });
 
@@ -364,7 +440,7 @@
   function timer() { if (end) { left = Math.max(0, Math.round((end - Date.now()) / 1000)); if (!left) end = 0; } $('f1').textContent = $('f2').textContent = two(Math.floor(left / 60)) + ':' + two(left % 60); $('start').textContent = end ? 'Pause' : 'Start'; }
   $('start').addEventListener('click', function () { if (end) end = 0; else { if (!left) left = 1500; end = Date.now() + left * 1000; } timer(); });
   $('again').addEventListener('click', function () { end = 0; left = 1500; timer(); }); setInterval(timer, 250);
-  function water(n) { cups = Math.max(0, Math.min(12, cups + n)); $('w1').textContent = $('w2').textContent = cups + '/8'; }
+  function water(n) { cups = Math.max(0, Math.min(12, cups + n)); $('w1').textContent = cups + '/8'; $('w2').textContent = cups + ' of 8'; $('level').style.height = Math.min(100, cups / 8 * 100) + '%'; } water(0);
   $('more').addEventListener('click', function () { water(1); }); $('less').addEventListener('click', function () { water(-1); });
 
   // The lens. Only Chromium can bend a backdrop with an SVG filter; other browsers keep the blur from the style sheet.
