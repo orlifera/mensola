@@ -131,3 +131,8 @@ xcodebuild -scheme Mensola -derivedDataPath build test   # the unit tests
 **Release:** push a tag such as `v2.1.0`. GitHub tests the app, builds it and publishes it.
 
 `install.sh` signs with your Apple Development certificate if you have one, so the keychain keeps your sign-ins between builds. That certificate's name can be read inside the app, so do not share that build. Release builds are signed ad-hoc, and after an update macOS may ask once about the keychain, or Mensola may ask you to sign in again.
+
+### The landing page
+
+<https://mensola-for-friends.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the app from the latest release, checks it, fills in the
+version, size and checksum, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`.
