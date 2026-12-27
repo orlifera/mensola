@@ -134,5 +134,5 @@ xcodebuild -scheme Mensola -derivedDataPath build test   # the unit tests
 
 ### The landing page
 
-<https://mensola-for-friends.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the app from the latest release, checks it, fills in the
+<https://mensola.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the app from the latest release, checks it, fills in the
 version, size and checksum, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`.

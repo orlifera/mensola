@@ -1,0 +1,63 @@
+# Mensola
+
+> Mensola is a free widget bar for Mac. Keep 22 live widgets at the edge of your screen: clock, weather, to-do, calendar, launcher, clipboard and GitHub.
+
+- Site and download: https://mensola.netlify.app/
+- Price: free
+- Needs: macOS 14 or later, Apple silicon or Intel
+
+## Widgets
+
+- Clock: The time and date, with other cities next to yours.
+- Weather: The sky now, the wind, and five days with the chance of rain.
+- Calendar: A month view, and the next two weeks from any iCal address, such as Google Calendar.
+- Countdown: The days left until a date you choose.
+- Launcher: Apps, folders, files and web links. Drop an app on the bar to pin it.
+- Most used: The three to eight apps you spend the most time in, worked out on your Mac.
+- Now playing: The song, with play, pause and skip for Spotify and Music. Spotify shows its cover too.
+- File tray: Park files here and drag them out later. The originals stay where they are.
+- System: Processor, memory, disk, battery and how long the Mac has been on.
+- Quick controls: Volume, light or dark, keep awake, screenshot and screen off.
+- Clipboard: The last 30 things you copied. It’s forgotten when you quit and skips what password managers mark as secret.
+- To-do: A short list to tick off. The next task shows on the tile.
+- Note: One page of plain text that saves as you type.
+- Focus timer: Sessions from 5 to 60 minutes, with an alert at the end and a count for the day.
+- Water: Count your glasses, with reminders if you want them.
+- Calculator: Sums, lengths, weights, volumes, data, temperatures and currencies.
+- Colour picker: Pick any colour on the screen, copy its hex code and keep the last 24.
+- Divider: A thin line between groups of tiles.
+- GitHub inbox: Reviews to give, your pull requests and their checks, issues and notifications.
+- GitHub repo: Stars, forks, open issues and the last push of one repository.
+- Supabase: Row counts for the tables you choose, and how many are new today.
+- Live number: Any number from a JSON address, checked every five minutes.
+
+## Questions
+
+### Is Mensola free?
+
+Yes. All 22 widgets are included, and there is nothing to buy in the app.
+
+### Which Macs does it run on?
+
+Any Mac with macOS 14 Sonoma or later, on Apple silicon or Intel. The bar is Apple’s Liquid Glass on macOS 26 and later, and a classic blur before that.
+
+### How is it different from the widgets in macOS?
+
+The widgets in macOS sit on the desktop, behind your windows, or in Notification Center. Mensola keeps its own in one bar at the edge of the screen, in front of your windows, and each one opens into a small card you can use.
+
+### Does it replace the Dock?
+
+No. It sits next to the Dock and leaves room for it and for the menu bar. The Launcher widget can hold the apps, folders, files and web links you want close by.
+
+### Do windows go under the bar?
+
+They can, because macOS doesn’t let an app reserve screen space. If you arrange windows with Rectangle, Mensola can set a gap that matches the bar. It can also slide away until you touch the edge.
+
+### What does it send over the internet?
+
+Only what a widget needs. Weather comes from Open-Meteo, exchange rates from Frankfurter, and album covers from Spotify. GitHub, Supabase, calendars and JSON addresses are contacted only if you add them. There is no account and no tracking.
+
+### Why does my Mac warn me the first time?
+
+Apple hasn’t checked this app, so macOS stops it once. You can allow it under System Settings, Privacy & Security. The page shows a checksum, so you can make sure your download is the right file.
+
