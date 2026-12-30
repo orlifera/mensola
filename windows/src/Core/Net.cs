@@ -62,6 +62,6 @@ public static class Net
     public static async Task<List<CalendarEvent>> Events(string url, DateTimeOffset now)
     {
         var t = await Text(url.StartsWith("webcal:", StringComparison.OrdinalIgnoreCase) ? "https:" + url[7..] : url);
-        return t.Contains("BEGIN:VCALENDAR") ? Ics.Upcoming(t, now) : throw new Problem("That address is not a calendar");
+        return t.Contains("BEGIN:VCALENDAR") ? await Task.Run(() => Ics.Upcoming(t, now)) : throw new Problem("That address is not a calendar");
     }
 }

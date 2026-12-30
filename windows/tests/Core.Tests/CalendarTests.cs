@@ -40,6 +40,25 @@ public class CalendarTests
             foreach (var start in new[] { "DTSTART:20260105T090000Z", "DTSTART;VALUE=DATE:20260105", "DTSTART:99991231T235959Z", "DTSTART:00010101T000000Z" }) Read(File(["UID:1", start, l]), from, here: rome);
         Assert.Empty(Read("BEGIN:VEVENT\nEND:VEVENT\nEND:VEVENT\nBEGIN:", from));
     }
+    /// A calendar made to be slow: thousands of rules that repeat for ever, with long lists, from long ago.
+    [Fact] public void ACalendarMadeToBeSlow()
+    {
+        const string from = "2026-01-05T00:00:00Z"; var numbers = string.Join(",", Enumerable.Range(0, 180).Select(i => i % 31 + 1)); var days = string.Join(",", Enumerable.Range(0, 200).Select(i => $"{i % 5 + 1}MO"));
+        string[] Slow(int i, string rule) => [$"UID:{i}", "DTSTART:19000101T000000Z", "RRULE:" + rule, $"SUMMARY:Slow {i}"];
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var rule in new[] { $"FREQ=YEARLY;BYMONTHDAY={numbers}", $"FREQ=YEARLY;BYDAY={days}", "FREQ=YEARLY;COUNT=99999;BYMONTHDAY=1,2,3,4,5,6,7,8,9", "FREQ=DAILY;COUNT=2000000000", "FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30", $"FREQ=MONTHLY;BYSETPOS={numbers}", "FREQ=DAILY;BYDAY=" + string.Join(",", Enumerable.Repeat("MO", 100000)) })
+            Assert.InRange(Read(File([["UID:n", "DTSTART:20260106T090000Z", "SUMMARY:Dentist"], .. Enumerable.Range(0, rule.Length > 9999 ? 20 : 5000).Select(i => Slow(i, rule))]), from).Count, 1, 40);
+        // One event that is moved thousands of times, by thousands of others, in zones that do not exist.
+        Read(File([.. Enumerable.Range(0, 8000).Select(i => (string[])["UID:same", $"RECURRENCE-ID:20260106T{i % 24:00}{i % 60:00}00Z", $"DTSTART;TZID=No/Where{i % 50}:20260106T090000", "DTEND:20350101T000000Z"]), .. Enumerable.Range(0, 8000).Select(i => (string[])["UID:same", "DTSTART:19000101T090000Z", "DTEND:20260101T000000Z", "RRULE:FREQ=DAILY"])]), from);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 15);
+    }
+    [Fact] public void TheLimitsLeaveNormalCalendarsAlone()
+    {
+        Assert.Equal(["2026-01-05", "2026-01-06"], Days("FREQ=DAILY", 2, "2026-01-05T00:00:00Z", "19000101T090000Z")); // 126 years of days
+        Assert.Equal(["2026-01-03", "2026-01-07"], Days("FREQ=DAILY;INTERVAL=4", 7, "2026-01-01T00:00:00Z", "20240712T090000Z").Take(2).ToArray()); Assert.Equal(["2026-01-05"], Days("FREQ=MONTHLY;BYDAY=MO,MO,MO;BYSETPOS=1,1,1", 14)); // a day named three times is one day
+        var many = Read(File([.. Enumerable.Range(0, 3000).Select(i => (string[])[$"UID:{i}", "DTSTART:20150105T090000Z", "DURATION:PT1H", $"RRULE:FREQ=WEEKLY;BYDAY=MO,WE{(i == 2999 ? "" : ";UNTIL=20200101T000000Z")}", $"SUMMARY:E{i}"])]), "2026-01-05T00:00:00Z", 7);
+        Assert.Equal(["E2999", "E2999"], many.Select(e => e.Title)); // ten years of old events, and the last of them still counts
+    }
     static string[] Days(string rule, int n = 60, string from = "2026-01-01T00:00:00Z", string start = "20260101T090000Z") => Read(File(["UID:1", "DTSTART:" + start, "DURATION:PT1H", "RRULE:" + rule]), from, n).Select(e => e.Start.ToString("yyyy-MM-dd")).ToArray();
     [Fact] public void RulesWithMonthsAndDays()
     {

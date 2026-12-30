@@ -9,10 +9,12 @@ public sealed record Count(int? N, string? Error = null);
 public sealed record CountQuery(string Table, params (string Column, string Test)[] Filters);
 
 /// Signs in as the person, so row level security decides what they see. The password is never stored.
+/// The token is kept together with the address it belongs to, and is never sent to another one.
 public sealed class SupabaseClient(string folder, ISecret secret, HttpClient http)
 {
     public sealed record Config(string Url, string Key, string Email);
     public sealed record State(string Url = "", string Key = "", string Email = "", bool SignedIn = false, bool Kept = true);
+    sealed record Session(string Url, string Token);
     sealed class Answered(int status, string text) : Exception(text) { public int Status => status; }
 
     readonly object gate = new(); Config? cfg; string? refresh, access; DateTime expires = DateTime.UnixEpoch; bool kept = true, loaded; Task? refreshing;
@@ -25,7 +27,7 @@ public sealed class SupabaseClient(string folder, ISecret secret, HttpClient htt
         {
             if (loaded) return; loaded = true;
             try { cfg = JsonSerializer.Deserialize<Config>(System.IO.File.ReadAllText(File)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
-            if (cfg != null) try { refresh = secret.Read(); } catch (Problem) { }
+            try { if (cfg != null && secret.Read() is { } kept && JsonSerializer.Deserialize<Session>(kept) is { Token.Length: > 0 } s && s.Url == cfg.Url && Origin(s.Url) == s.Url) refresh = s.Token; } catch (Exception e) when (e is Problem or JsonException) { }
         }
     }
     public State Status() { Load(); lock (gate) return new(cfg?.Url ?? "", cfg?.Key ?? "", cfg?.Email ?? "", refresh != null, kept); }
@@ -44,19 +46,19 @@ public sealed class SupabaseClient(string folder, ISecret secret, HttpClient htt
         string? S(string k) => j.ValueKind == JsonValueKind.Object && j.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
         return r.IsSuccessStatusCode ? j : throw new Answered((int)r.StatusCode, S("error_code") == "invalid_credentials" ? "Wrong email or password" : S("msg") ?? S("error_description") ?? S("message") ?? $"Supabase answered {(int)r.StatusCode}");
     }
-    void Take(JsonElement j)
+    void Take(JsonElement j, Config c)
     {
         if (j.ValueKind != JsonValueKind.Object || !j.TryGetProperty("access_token", out var a) || a.GetString() is not { } access1 || !j.TryGetProperty("refresh_token", out var f) || f.GetString() is not { } refresh1) throw new Problem("Supabase did not return a session");
         access = access1; refresh = refresh1; expires = DateTime.UtcNow.AddSeconds(j.TryGetProperty("expires_in", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetDouble() : 3600);
-        try { secret.Save(refresh1); kept = true; } catch (Problem) { kept = false; }
+        try { secret.Save(JsonSerializer.Serialize(new Session(c.Url, refresh1))); kept = true; } catch (Problem) { NotKept(); }
     }
 
     public async Task<State> SignIn(string url, string key, string email, string password)
     {
         Load(); key = key.Trim(); email = email.Trim(); if (key == "" || key.Any(char.IsWhiteSpace)) throw new Problem("Paste the publishable key"); if (email == "" || password == "") throw new Problem("Enter your email and password");
         var c = new Config(Origin(url), key, email);
-        try { var j = await Post("/auth/v1/token?grant_type=password", new { email, password }, c); lock (gate) { cache.Clear(); Take(j); cfg = c; } } catch (Answered e) { throw new Problem(e.Message); }
-        try { Directory.CreateDirectory(folder); System.IO.File.WriteAllText(File, JsonSerializer.Serialize(c)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { var j = await Post("/auth/v1/token?grant_type=password", new { email, password }, c); lock (gate) { cache.Clear(); Take(j, c); cfg = c; } } catch (Answered e) { throw new Problem(e.Message); }
+        try { Directory.CreateDirectory(folder); System.IO.File.WriteAllText(File, JsonSerializer.Serialize(c)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { lock (gate) NotKept(); }
         return Status();
     }
     public async Task<State> SignOut()
@@ -65,6 +67,8 @@ public sealed class SupabaseClient(string folder, ISecret secret, HttpClient htt
         if (t != null && c != null) try { await Post("/auth/v1/logout?scope=local", new { }, c, t); } catch (Exception e) when (e is Answered or HttpRequestException or TaskCanceledException) { }
         return Status();
     }
+    /// The session goes on until the app ends, and nothing of it stays behind.
+    void NotKept() { kept = false; secret.Clear(); }
     void Forget() { access = refresh = null; expires = DateTime.UnixEpoch; cache.Clear(); secret.Clear(); }
 
     async Task<string> Token()
@@ -81,7 +85,7 @@ public sealed class SupabaseClient(string folder, ISecret secret, HttpClient htt
     async Task Renew(Config c, string old)
     {
         await Task.Yield(); // not inside the lock of the caller
-        try { var j = await Post("/auth/v1/token?grant_type=refresh_token", new { refresh_token = old }, c); lock (gate) if (refresh == old) Take(j); } // or signed out or in again meanwhile
+        try { var j = await Post("/auth/v1/token?grant_type=refresh_token", new { refresh_token = old }, c); lock (gate) if (refresh == old) Take(j, c); } // or signed out or in again meanwhile
         catch (Answered e)
         {
             if (e.Status is not (400 or 401 or 403)) throw new Problem(e.Message);

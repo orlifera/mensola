@@ -19,7 +19,7 @@ sealed class Fake(Func<HttpRequestMessage, string, HttpResponseMessage?> answer)
     }
     public static HttpResponseMessage Say(int code, object? o = null) => new((HttpStatusCode)code) { Content = new StringContent(o as string ?? JsonSerializer.Serialize(o ?? new { }), Encoding.UTF8, "application/json") };
 }
-sealed class Vault : ISecret { public string? Value; public bool Shut; public string? Read() => Value; public void Save(string v) { if (Shut) throw new Problem("shut"); Value = v; } public void Clear() => Value = null; }
+sealed class Vault : ISecret { public string? Value; public bool Shut; public string? Token => Value == null ? null : JsonDocument.Parse(Value).RootElement.GetProperty("Token").GetString(); public string? Read() => Value; public void Save(string v) { if (Shut) throw new Problem("shut"); Value = v; } public void Clear() => Value = null; }
 
 public class SupabaseTests
 {
@@ -58,13 +58,13 @@ public class SupabaseTests
         s = await SignedIn(); Assert.Equal(new("https://x.test", "pub", "o@x.it", true), s.Status());
         var c = await s.Counts([new("leads"), new("leads", ("outcome", "is.null")), new("phone-lead"), new("nope"), new("bad name")]);
         Assert.Equal([new(1395), new(1118), new(7), new(null, "No table called nope"), new(null, "That table name does not look right")], c);
-        Assert.Equal("count=exact", server.Seen.Last(x => x.Method == HttpMethod.Head).Prefer); Assert.DoesNotContain("right", File.ReadAllText(Path.Combine(dir, "supabase.json"))); Assert.Equal("R1", vault.Value);
+        Assert.Equal("count=exact", server.Seen.Last(x => x.Method == HttpMethod.Head).Prefer); Assert.DoesNotContain("right", File.ReadAllText(Path.Combine(dir, "supabase.json"))); Assert.Equal("R1", vault.Token);
     }
-    [Fact] public async Task ARestartRefreshesOnceAndSavesTheNewToken() { await SignedIn(); var c = await Client().Counts(Tables(8)); Assert.All(c, x => Assert.Equal(7, x.N)); Assert.Equal(1, refreshes); Assert.Equal("R2", vault.Value); }
+    [Fact] public async Task ARestartRefreshesOnceAndSavesTheNewToken() { await SignedIn(); var c = await Client().Counts(Tables(8)); Assert.All(c, x => Assert.Equal(7, x.N)); Assert.Equal(1, refreshes); Assert.Equal("R2", vault.Token); }
     [Fact] public async Task ExpiredOnTheServerRetriesOnce() { var s = await SignedIn(); live = "REVOKED"; var c = await s.Counts(Tables(5)); Assert.All(c, x => Assert.Equal(7, x.N)); Assert.Equal(1, refreshes); }
     [Fact] public async Task OfflineKeepsTheSessionAndABadTokenEndsIt()
     {
-        await SignedIn(); server.Offline = true; var s = Client(); Assert.Equal([new(null, "No connection")], await s.Counts([new("a")])); Assert.Equal("R1", vault.Value);
+        await SignedIn(); server.Offline = true; var s = Client(); Assert.Equal([new(null, "No connection")], await s.Counts([new("a")])); Assert.Equal("R1", vault.Token);
         server.Offline = false; refreshes = 5; Assert.Equal("Signed out. Sign in again in Settings", (await s.Counts([new("a")]))[0].Error); Assert.Null(vault.Value); Assert.False(s.Status().SignedIn); Assert.Equal("o@x.it", s.Status().Email);
     }
     [Fact] public async Task BeforeSigningIn() { var s = Client(); Assert.Equal(new(), s.Status()); Assert.Equal([new(null, "Sign in to Supabase in Settings")], await s.Counts([new("a")])); }
@@ -75,7 +75,7 @@ public class SupabaseTests
         instead["/auth/v1/token"] = (200, "<html>"); Assert.Equal("Supabase did not return a session", (await Assert.ThrowsAsync<Problem>(SignedIn)).Message); Assert.Null(vault.Value);
     }
     [Fact] public async Task ASessionWithoutAnEndLastsAnHour() { instead["/auth/v1/token"] = (200, new { access_token = "A1", refresh_token = "R1" }); var s = await SignedIn(); Assert.Equal(7, (await s.Counts([new("a")]))[0].N); Assert.Equal(0, refreshes); }
-    [Fact] public async Task AServerProblemKeepsTheSession() { await SignedIn(); instead["/auth/v1/token"] = (503, new { }); Assert.Equal([new(null, "Supabase answered 503")], await Client().Counts([new("a")])); Assert.Equal("R1", vault.Value); }
+    [Fact] public async Task AServerProblemKeepsTheSession() { await SignedIn(); instead["/auth/v1/token"] = (503, new { }); Assert.Equal([new(null, "Supabase answered 503")], await Client().Counts([new("a")])); Assert.Equal("R1", vault.Token); }
     [Fact] public async Task CountsSayWhatIsWrong()
     {
         var s = await SignedIn(); foreach (var (t, code) in new[] { ("bad", 400), ("shut", 403), ("down", 500), ("odd", 200) }) instead["/rest/v1/" + t] = (code, new { });
@@ -83,7 +83,19 @@ public class SupabaseTests
     }
     [Fact] public async Task LeavingStopsTheQuestions() { var s = await SignedIn(); silent.Add("/rest/v1/a"); using var stop = new CancellationTokenSource(100); Assert.Null((await s.Counts([new("a")], stop.Token).WaitAsync(TimeSpan.FromSeconds(10)))[0].N); }
     [Fact] public async Task SignOut() { var s = await SignedIn(); Assert.False((await s.SignOut()).SignedIn); Assert.Null(vault.Value); Assert.Equal("/auth/v1/logout", server.Seen[^1].Url.AbsolutePath); Assert.False(Client().Status().SignedIn); }
-    [Fact] public async Task ARefusedVaultIsTold() { vault.Shut = true; Assert.False((await SignedIn()).Status().Kept); }
+    [Fact] public async Task ARefusedVaultIsTold() { await SignedIn(); vault.Shut = true; Assert.False((await SignedIn()).Status().Kept); Assert.Null(vault.Value); } // and the earlier token is gone
+    [Fact] public async Task ATokenOnlyGoesToItsOwnAddress()
+    {
+        await SignedIn(); Assert.Equal("https://x.test", JsonDocument.Parse(vault.Value!).RootElement.GetProperty("Url").GetString()); var file = Path.Combine(dir, "supabase.json"); int before = server.Seen.Count;
+        File.WriteAllText(file, File.ReadAllText(file).Replace("https://x.test", "https://evil.test")); var s = Client(); Assert.False(s.Status().SignedIn); Assert.Equal([new(null, "Sign in to Supabase in Settings")], await s.Counts([new("a")])); Assert.Equal(before, server.Seen.Count);
+        foreach (var bad in new[] { "R1", "null", "{}", "{\"Url\":\"https://evil.test\"}" }) { vault.Value = bad; Assert.False(Client().Status().SignedIn); }
+        vault.Value = "{\"Url\":\"http://x.test\",\"Token\":\"R1\"}"; File.WriteAllText(file, File.ReadAllText(file).Replace("https://evil.test", "http://x.test")); Assert.False(Client().Status().SignedIn); // never without encryption
+    }
+    [Fact] public async Task SettingsThatCannotBeSavedLeaveNoToken()
+    {
+        await SignedIn(); var file = Path.Combine(dir, "supabase.json"); File.Delete(file); Directory.CreateDirectory(file); // a folder in its place: saving fails
+        var s = Client(); var now = await s.SignIn("https://y.test", "pub", "o@x.it", "right"); Assert.Equal((true, false), (now.SignedIn, now.Kept)); Assert.Null(vault.Value); Assert.Equal(7, (await s.Counts([new("a")]))[0].N); Assert.False(Client().Status().SignedIn);
+    }
 }
 
 public class PrivateWidgetTests
