@@ -53,6 +53,10 @@ Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personal
 # The seconds of processor time that a program uses in so many seconds.
 function Work-Of($p, $seconds) { $p.Refresh(); $a = $p.TotalProcessorTime.TotalSeconds; Start-Sleep $seconds; $p.Refresh(); return $p.TotalProcessorTime.TotalSeconds - $a }
 Part 'At rest' {
-  foreach ($w in @('system'), @('focus')) { $app = StartApp "rest-$w" (With $w '' $(if ($w -eq 'focus') { "{`"focus`":{`"minutes`":60,`"running`":true,`"endsAt`":$((Now) + 3000000)}}" } else { '{}' })); BarOf $app | Out-Null; Start-Sleep 6; "        with only ${w}: $(Work-Of $app 12) s"; Get-Content "$($app.Data)/log.txt" | ForEach-Object { "        $_" }; Stop $app }
+  foreach ($v in 'usual', 'nopgo') {
+    $env:DOTNET_TieredPGO = $(if ($v -eq 'nopgo') { '0' } else { $null }); $app = StartApp "rest-$v" (With @('focus') '' "{`"focus`":{`"minutes`":60,`"running`":true,`"endsAt`":$((Now) + 3000000)}}"); BarOf $app | Out-Null; Start-Sleep 6
+    "        ${v}: " + ((1..8 | ForEach-Object { [math]::Round((Work-Of $app 12), 2) }) -join ', ')
+    $app.Refresh(); $a = @{}; foreach ($t in $app.Threads) { $a[$t.Id] = $t.TotalProcessorTime.TotalMilliseconds }; Start-Sleep 12; $app.Refresh(); foreach ($t in $app.Threads) { $x = $t.TotalProcessorTime.TotalMilliseconds - $a[$t.Id]; if ($x -gt 0) { "        thread $($t.Id) priority $($t.CurrentPriority) started $($t.StartTime.ToString('ss.fff')): $x ms" } }; Stop $app
+  }
 }
 Finish
