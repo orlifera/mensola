@@ -8,5 +8,6 @@ else {
   $f.Add_MouseDown({ [IO.File]::AppendAllText($log, "held`n"); $d = New-Object System.Windows.Forms.DataObject; $l = New-Object System.Collections.Specialized.StringCollection; $l.Add($file) | Out-Null; $d.SetFileDropList($l); $r = $f.DoDragDrop($d, 'Copy'); [IO.File]::AppendAllText($log, "let go: $r`n") })
   $f.Add_DragEnter({ $_.Effect = 'Copy' }); $f.Add_DragDrop({ [IO.File]::AppendAllText($log, "dropped $($_.Data.GetFileDropList() -join ',')`n") })
 }
-$f.Add_Shown({ $f.Activate(); [IO.File]::AppendAllText($log, "shown`n") })
+# The first window of a program that was started hidden is hidden too.
+$f.Add_Shown({ $f.Visible = $false; $f.Visible = $true; $f.Activate(); [IO.File]::AppendAllText($log, "shown`n") })
 [System.Windows.Forms.Application]::Run($f)

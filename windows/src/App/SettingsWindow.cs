@@ -12,7 +12,7 @@ static class SettingsWindow
     static readonly (string Name, string Glyph)[] pages = [("Widgets", "\uECA5"), ("Look", "\uE790"), ("Position", "\uE90E"), ("GitHub", "\uF003"), ("Supabase", "\uE968"), ("About", "\uE946")];
     static Window? window; static ListBox? list; static readonly ScrollViewer view = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; static string? launcher;
 
-    public static void EditLauncher(string id) { launcher = id; Show("Widgets"); Fill(); }
+    public static void EditLauncher(string id) { Show("Widgets"); launcher = id; Fill(); } // showing a page leaves the launcher
     public static void Show(string? page = null)
     {
         Shelf.CloseCards();

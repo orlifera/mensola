@@ -64,16 +64,22 @@ Part 'Pictures' {
   foreach ($c in 'Widgets', 'Launcher', 'Look', 'Position', 'GitHub', 'Supabase', 'About', 'GitHub out', 'Supabase out') { $n++; Snapshot "page-$($c -replace ' ', '-')" (With ($one + $two) '' $data) @{ MENSOLA_LOOK = @('light', 'dark')[$n % 2]; MENSOLA_SHOW = "page $c" } }
 }
 
+# The seconds of processor time that a program uses in so many seconds.
+function Work-Of($p, $seconds) { $p.Refresh(); $a = $p.TotalProcessorTime.TotalSeconds; Start-Sleep $seconds; $p.Refresh(); return $p.TotalProcessorTime.TotalSeconds - $a }
 Part 'Room for the bar' {
   $script:n = OpenNotepad 60 60 420 320; $before = Maximised $n; $free = [More]::Work(); $app = StartApp 'room'; $b = BarOf $app; $r = Rect $b; $w = [More]::Work().Split(' ')
   Check 'the bar is 78 high, 8 above the taskbar, in the middle' ($r.Bottom - $r.Top -eq 78 -and $r.Bottom -eq 712 -and [math]::Abs($r.Left + $r.Right - 1024) -le 1) (Text $r)
   Check 'Windows keeps 94 for it' ("$w" -eq '0 0 1024 626') "$w"; Check 'a maximised Notepad has made room' ((Rect $n).Bottom -eq 634) (Text (Rect $n)); $now = Maximised $n; Check 'and does when it is maximised again' ($now -eq '-8 -8 1032 634') $now
-  Picture 'room-for-the-bar' | Out-Null; Start-Sleep 6; $app.Refresh(); $c = $app.TotalProcessorTime.TotalSeconds; Start-Sleep 12; $app.Refresh(); $c = $app.TotalProcessorTime.TotalSeconds - $c; Check 'it rests: under 0.4 s of work in 12 s' ($c -ge 0 -and $c -lt 0.4) $c; "        $c s"
+  Picture 'room-for-the-bar' | Out-Null; Start-Sleep 6; $c = Work-Of $app 12; Check 'it rests: under 0.4 s of work in 12 s' ($c -ge 0 -and $c -lt 0.4) $c; "        $c s, then $(Work-Of $app 12) s"
   Menu $app 'Clock, *' $null; Picture 'menu' | Out-Null; ClickOn $app 'Quit Mensola'; Check 'Quit in the menu quits' ($app.WaitForExit(8000)); Start-Sleep 1
   Check 'the space is given back' ([More]::Work() -eq $free) ([More]::Work()); Check 'and Notepad has it' ((Text (Rect $n)) -eq $before) (Text (Rect $n))
   $app = StartApp 'room-killed'; BarOf $app | Out-Null; Check 'reserved again' ([More]::Work() -eq '0 0 1024 626') ([More]::Work()); StopApp $app; $app = StartApp 'room-after'; BarOf $app | Out-Null; Check 'right after a crash it finds its own place' (Until 12 { [More]::Work() -eq '0 0 1024 626' -and (Rect (WindowOf $app 'Mensola')).Bottom -eq 712 }) "$([More]::Work()), $(Text (Rect (WindowOf $app 'Mensola')))"; StopApp $app; Check 'also given back after a crash' (Until 10 { [More]::Work() -eq $free }) ([More]::Work())
   foreach ($e in @('top', '0 94 1024 720'), @('left', '128 0 1024 720'), @('right', '0 0 896 720')) { $app = StartApp "edge-$($e[0])" "{`"edge`":`"$($e[0])`"}"; BarOf $app | Out-Null; Check "room at the $($e[0])" ([More]::Work() -eq $e[1]) ([More]::Work()); Picture "edge-$($e[0])" | Out-Null; Stop $app; Start-Sleep 2 }
   $app = StartApp 'no-room' '{"reserve":false}'; BarOf $app | Out-Null; Check 'no room when it is switched off' ([More]::Work() -eq $free) ([More]::Work()); Stop $app; [Win]::ShowWindow($n, 6) | Out-Null
+}
+
+Part 'At rest' {
+  foreach ($w in 'clock', 'topapps', 'system', 'media') { $app = StartApp "rest-$w" (With @($w)); BarOf $app | Out-Null; Start-Sleep 6; "        with only ${w}: $(Work-Of $app 12) s"; Stop $app }
 }
 
 Part 'The clock' {
