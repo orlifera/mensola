@@ -7,7 +7,7 @@ struct CalendarEvent: Equatable, Hashable { var title: String, start: Date, end:
 enum ICS {
     private static let longest: TimeInterval = 3660 * 86400, mostEvents = 20_000, longestRule = 1000
     /// Steps left for the repeating events of one calendar together. When they run out, the rest of them is left out.
-    private static let work = 400_000
+    private static let work = 1_000_000
     private struct Line { var name: String, params: [String: String], value: String }
     private struct Raw {
         var uid = "", title = "Untitled", start: Date?, end: Date?, duration: TimeInterval?, allDay = false, zone = TimeZone.current
@@ -166,7 +166,7 @@ enum ICS {
         // Without a COUNT nothing before the wanted days matters, so it starts just before them.
         let units = Int(max(0, from.timeIntervalSince(start)) / 86400) / (["DAILY": 1, "WEEKLY": 7, "MONTHLY": 31][freq] ?? 366), skipped = count == nil ? max(0, units / step - 1) : 0
         // How many days one round looks at.
-        let cost = ["DAILY": 1, "WEEKLY": 7, "MONTHLY": 31][freq] ?? (months.isEmpty ? 366 : 31 * months.count)
+        let cost = ["DAILY": 1, "WEEKLY": 7, "MONTHLY": 31][freq] ?? (!months.isEmpty ? 31 * months.count : weekdays.isEmpty && monthDays.isEmpty ? 31 : 366)
         var out: [Date] = [], seen = 0
         for n in skipped..<skipped + 20000 {
             left -= cost; if left < 0 { break }
