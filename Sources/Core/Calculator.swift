@@ -35,12 +35,14 @@ struct Calculator {
     private mutating func power() throws -> Double { let b = try atom(); return eat("^") ? pow(b, try unary()) : b }
     private mutating func unary() throws -> Double { if eat("-") { return -(try unary()) }; if eat("+") { return try unary() }; return try power() }
     private mutating func product() throws -> Double {
-        var v = try unary()
-        while true { if eat("*") { v *= try unary() } else if eat("/") { v /= try unary() } else { return v } }
+        var v = try unary(), times = eat("*")
+        while times || eat("/") { if times { v *= try unary() } else { v /= try unary() }; times = eat("*") }
+        return v
     }
     private mutating func sum() throws -> Double {
-        var v = try product()
-        while true { if eat("+") { v += try product() } else if eat("-") { v -= try product() } else { return v } }
+        var v = try product(), plus = eat("+")
+        while plus || eat("-") { if plus { v += try product() } else { v -= try product() }; plus = eat("+") }
+        return v
     }
 }
 

@@ -63,6 +63,33 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(w.reminderDue(noon.addingTimeInterval(9 * 3600), calendar: c)); w.glasses = 8; XCTAssertFalse(w.reminderDue(noon, calendar: c))
     }
 
+    func testWidgetsAreAddedChangedAndRemoved() throws {
+        let f = folder(), s = Store(folder: f); var told = 0; s.onChange.append { told += 1 }
+        s.add("dice"); let id = try XCTUnwrap(s.profile.widgets.last).id; XCTAssertTrue(s.uses("dice")); XCTAssertFalse(s.uses("nothing"))
+        s.set(id, ["sides": .number(20)]); XCTAssertEqual(s.widget(id)?.cfg["sides"], .number(20)); XCTAssertEqual(told, 2)
+        s.set("gone", ["sides": .number(6)]); s.set(id, ["sides": .number(20)]); XCTAssertEqual(told, 2, "nothing changed, so nobody is told")
+        let other = s.state.profiles[1]; s.set(other.widgets[0].id, ["x": .bool(true)]); XCTAssertEqual(s.state.profiles[1].widgets[0].cfg["x"], .bool(true), "also on a profile that is not in view")
+        s.remove(id); XCTAssertNil(s.widget(id))
+        let first = s.state.active; s.deleteProfile(first); XCTAssertEqual(s.state.active, other.id, "the next profile takes over"); XCTAssertEqual(s.state.profiles.map(\.id), [other.id])
+        s.update { $0.active = "gone" }; XCTAssertEqual(s.profile.id, other.id)
+    }
+    func testChangesSaveThemselves() {
+        let f = folder(), s = Store(folder: f); s.update { $0.data.note = "a" }; s.update { $0.data.note = "b" }; XCTAssertEqual(Store(folder: f).state.data.note, "", "not on every letter")
+        let end = Date.now.addingTimeInterval(10); while Store(folder: f).state.data.note != "b", Date.now < end { RunLoop.main.run(until: .now.addingTimeInterval(0.05)) }
+        XCTAssertEqual(Store(folder: f).state.data.note, "b")
+    }
+    func testFocusCountsDown() {
+        var f = Focus(); f.left = 90; XCTAssertEqual(f.remaining(), 90, "paused"); let now = Date(timeIntervalSince1970: 1000); f.running = true; f.endsAt = 1_060_500
+        XCTAssertEqual(f.remaining(now), 61); XCTAssertEqual(f.remaining(now.addingTimeInterval(100)), 0)
+    }
+    func testSmallParts() {
+        let a = Todo("Milk"), b = Todo("Milk"); XCTAssertNotEqual(a.id, b.id); XCTAssertFalse(a.done)
+        XCTAssertEqual(Edge.allCases.filter(\.isSide), [.left, .right])
+        XCTAssertEqual(Set(Usage.add(["junk": ["/A.app": 5], "2026-12-25": [:]], day: "2026-12-25", [:]).keys), ["2026-12-25"])
+        for g in Units.groups { XCTAssertEqual(Units.names(g.name), g.units.map(\.name)); for u in Units.names(g.name) { XCTAssertEqual(Units.convert(g.name, 5, u, u)!, 5, accuracy: 1e-9, u) } }; XCTAssertEqual(Units.names("Colour"), [])
+        var j = JSON.null; j["a"] = .number(1); j["b"] = .bool(true); XCTAssertEqual(j, .object(["a": .number(1), "b": .bool(true)]))
+    }
+
     // MARK: Placement
 
     func testPlacement() {
@@ -78,6 +105,14 @@ final class CoreTests: XCTestCase {
         let s = CGRect(x: 0, y: 0, width: 1000, height: 800), b = CGRect(x: 300, y: 82, width: 400, height: 80)
         XCTAssertTrue(Placement.touches(CGPoint(x: 500, y: 0), bar: b, screen: s, edge: .bottom)); XCTAssertFalse(Placement.touches(CGPoint(x: 100, y: 0), bar: b, screen: s, edge: .bottom)); XCTAssertFalse(Placement.touches(CGPoint(x: 500, y: 40), bar: b, screen: s, edge: .bottom))
         XCTAssertLessThanOrEqual(Placement.away(b, screen: s, edge: .bottom).maxY, 0)
+    }
+    func testSlideAwayOnEveryEdge() {
+        let s = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        for (edge, bar, at) in [(Edge.top, CGRect(x: 300, y: 700, width: 400, height: 80), CGPoint(x: 500, y: 799)), (.left, CGRect(x: 12, y: 200, width: 80, height: 400), CGPoint(x: 1, y: 300)), (.right, CGRect(x: 908, y: 200, width: 80, height: 400), CGPoint(x: 999, y: 300))] {
+            XCTAssertTrue(Placement.touches(at, bar: bar, screen: s, edge: edge), "\(edge)"); XCTAssertFalse(Placement.touches(CGPoint(x: 500, y: 400), bar: bar, screen: s, edge: edge)); XCTAssertFalse(Placement.touches(CGPoint(x: at.x, y: edge == .top ? 760 : 700), bar: bar, screen: s, edge: edge), "beside the bar \(edge)")
+            XCTAssertFalse(Placement.away(bar, screen: s, edge: edge).intersects(s), "\(edge)")
+        }
+        XCTAssertFalse(Placement.touches(CGPoint(x: 500, y: -50), bar: s, screen: s, edge: .bottom), "on another display")
     }
     func testFullScreen() { for (o, v) in [(0, false), (1029, true), (5, false), (10, true), (2, false)] as [(UInt, Bool)] { XCTAssertEqual(FullScreen.isOn(o), v) } }
     func testSecrets() { XCTAssertTrue(Secret.isMarked(["public.utf8-plain-text", "org.nspasteboard.ConcealedType"])); XCTAssertTrue(Secret.isMarked(nil)); XCTAssertFalse(Secret.isMarked(["public.utf8-plain-text"])) }
@@ -115,6 +150,28 @@ final class CoreTests: XCTestCase {
         }
         XCTAssertTrue(ICS.upcoming("BEGIN:VEVENT\nEND:VEVENT\nEND:VEVENT\nBEGIN:", from: from).isEmpty)
     }
+    private func days(_ rule: String, from: String = "2026-01-01T00:00:00Z", start: String = "20260101T090000Z", _ n: Int = 60) -> [String] { ICS.upcoming(ics(["UID:1", "DTSTART:" + start, "DURATION:PT1H", "RRULE:" + rule]), from: at(from), days: n).map { String(ISO8601DateFormatter().string(from: $0.start).prefix(10)) } }
+    func testCalendarRulesWithMonthsAndDays() {
+        XCTAssertEqual(days("FREQ=MONTHLY;BYMONTHDAY=1,-1"), ["2026-01-01", "2026-01-31", "2026-02-01", "2026-02-28", "2026-03-01"])
+        XCTAssertEqual(days("FREQ=DAILY;BYMONTHDAY=15,-1"), ["2026-01-15", "2026-01-31", "2026-02-15", "2026-02-28"])
+        XCTAssertEqual(days("FREQ=DAILY;BYMONTH=2;BYDAY=MO"), ["2026-02-02", "2026-02-09", "2026-02-16", "2026-02-23"])
+        XCTAssertEqual(days("FREQ=WEEKLY;BYMONTH=2;BYDAY=SU"), ["2026-02-01", "2026-02-08", "2026-02-15", "2026-02-22"])
+        XCTAssertEqual(days("FREQ=MONTHLY;BYMONTH=2,3"), ["2026-02-01", "2026-03-01"])
+        XCTAssertEqual(days("FREQ=YEARLY;BYMONTH=11;BYDAY=4TH", 700), ["2026-11-26", "2027-11-25"], "Thanksgiving")
+        XCTAssertEqual(days("FREQ=HOURLY"), ["2026-01-01"], "a rule we do not know shows the first date only")
+    }
+    /// The example from the standard, RFC 5545: the day a week starts on changes the result.
+    func testCalendarWeekStart() {
+        func week(_ s: String) -> [String] { days("FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU" + s, from: "1997-08-01T00:00:00Z", start: "19970805T090000Z") }
+        XCTAssertEqual(week(";WKST=MO"), ["1997-08-05", "1997-08-10", "1997-08-19", "1997-08-24"]); XCTAssertEqual(week(";WKST=SU"), ["1997-08-05", "1997-08-17", "1997-08-19", "1997-08-31"])
+        XCTAssertEqual(week(""), week(";WKST=MO")); XCTAssertEqual(week(";WKST=XX"), week(";WKST=MO"))
+    }
+    func testCalendarTimeZones() {
+        func start(_ zone: String) -> Date? { ICS.upcoming(ics(["UID:1", "DTSTART\(zone):20260105T090000", "DURATION:PT1H"]), from: at("2026-01-04T00:00:00Z")).first?.start }
+        let rome = at("2026-01-05T08:00:00Z"), here = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 9))
+        for z in ["Europe/Rome", "W. Europe Standard Time", "/freeassociation.sourceforge.net/Europe/Rome"] { XCTAssertEqual(start(";TZID=" + z), rome, z) }
+        for z in ["", ";TZID=Nowhere", ";TZID=/"] { XCTAssertEqual(start(z), here, "local time: " + z) }
+    }
     func testAllDay() {
         let today = Calendar.current.startOfDay(for: at("2026-01-05T12:00:00Z")), c = Calendar.current.dateComponents([.year, .month, .day], from: today), k = String(format: "%04d%02d%02d", c.year!, c.month!, c.day!)
         let e = ICS.upcoming(ics(["UID:1", "DTSTART;VALUE=DATE:" + k, "SUMMARY:Holiday"]), from: today.addingTimeInterval(3600 * 15)); XCTAssertEqual(e.count, 1); XCTAssertTrue(e[0].allDay); XCTAssertEqual(e[0].start, today)
@@ -126,6 +183,8 @@ final class CoreTests: XCTestCase {
 final class Vault: SecretStore, @unchecked Sendable { var value: String?; func read() -> String? { value }; func save(_ v: String) { value = v }; func clear() { value = nil } }
 final class FakeServer: URLProtocol {
     static let lock = NSLock(); static var live = "A1", refreshes = 0, offline = false, seen: [URLRequest] = []
+    /// Answers for a path that replace the usual one. `silent` paths never answer.
+    static var instead: [String: (code: Int, body: [String: Any])] = [:], silent: Set<String> = [], plain = false
     override class func canInit(with r: URLRequest) -> Bool { true }
     override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
     override func stopLoading() {}
@@ -139,6 +198,9 @@ final class FakeServer: URLProtocol {
             client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: h)!, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: o)); client?.urlProtocolDidFinishLoading(self)
         }
+        if Self.silent.contains(u.path) { return }
+        if Self.plain { client?.urlProtocol(self, didReceive: URLResponse(url: request.url!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil), cacheStoragePolicy: .notAllowed); client?.urlProtocolDidFinishLoading(self); return }
+        if let a = Self.instead[u.path] { return send(a.code, a.body) }
         func session() { send(200, ["access_token": Self.live, "refresh_token": "R\(Self.refreshes + 1)", "expires_in": 3600]) }
         guard request.value(forHTTPHeaderField: "apikey") == "pub" else { return send(401, ["message": "Invalid API key"]) }
         if u.path == "/auth/v1/token" {
@@ -154,7 +216,7 @@ final class FakeServer: URLProtocol {
 }
 final class SupabaseTests: XCTestCase {
     var dir: URL!, vault: Vault!
-    override func setUp() { FakeServer.live = "A1"; FakeServer.refreshes = 0; FakeServer.offline = false; FakeServer.seen = []; dir = FileManager.default.temporaryDirectory.appendingPathComponent("s-" + UUID().uuidString); vault = Vault() }
+    override func setUp() { FakeServer.live = "A1"; FakeServer.refreshes = 0; FakeServer.offline = false; FakeServer.seen = []; FakeServer.instead = [:]; FakeServer.silent = []; FakeServer.plain = false; dir = FileManager.default.temporaryDirectory.appendingPathComponent("s-" + UUID().uuidString); vault = Vault() }
     func client() -> SupabaseClient { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [FakeServer.self]; return SupabaseClient(folder: dir, secrets: vault, session: URLSession(configuration: c)) }
     func signedIn() async throws -> SupabaseClient { let s = client(); _ = try await s.signIn(url: "https://x.test/rest/v1", key: "pub", email: "o@x.it", password: "right"); return s }
 
@@ -181,6 +243,32 @@ final class SupabaseTests: XCTestCase {
         _ = try await signedIn(); FakeServer.offline = true; let s = client(); var c = await s.counts([.init(table: "a")]); XCTAssertEqual(c, [Count(error: "No connection")]); XCTAssertEqual(vault.value, "R1")
         FakeServer.offline = false; FakeServer.refreshes = 5; c = await s.counts([.init(table: "a")]); XCTAssertEqual(c[0].error, "Signed out. Sign in again in Settings"); XCTAssertNil(vault.value)
     }
+    func testBeforeSigningIn() async throws { let s = client(), st = await s.status(); XCTAssertEqual(st, .init()); let c = await s.counts([.init(table: "a")]); XCTAssertEqual(c, [Count(error: "Sign in to Supabase in Settings")]); XCTAssertEqual(try SupabaseClient.origin("https://x.test:8443/a"), "https://x.test:8443") }
+    func testSignInSaysWhatIsWrong() async throws {
+        for (body, want) in [(["msg": "Locked"], "Locked"), (["error_description": "Too old"], "Too old"), (["message": "No such key"], "No such key"), ([:], "Supabase answered 500")] {
+            FakeServer.instead["/auth/v1/token"] = (500, body); do { _ = try await signedIn(); XCTFail(want) } catch { XCTAssertEqual(Problem.say(error), want) }
+        }
+        FakeServer.instead = [:]; FakeServer.plain = true; do { _ = try await signedIn(); XCTFail() } catch { XCTAssertEqual(Problem.say(error), "Supabase answered 0", "an answer that is not a web answer") }
+        XCTAssertNil(vault.value)
+    }
+    func testASessionWithoutAnEndLastsAnHour() async throws {
+        FakeServer.instead["/auth/v1/token"] = (200, ["access_token": "A1", "refresh_token": "R1"]); let s = try await signedIn(), c = await s.counts([.init(table: "a")]); XCTAssertEqual(c[0].n, 7); XCTAssertEqual(FakeServer.refreshes, 0)
+    }
+    func testAServerProblemKeepsTheSession() async throws {
+        _ = try await signedIn(); FakeServer.instead["/auth/v1/token"] = (503, [:]); let c = await client().counts([.init(table: "a")])
+        XCTAssertEqual(c, [Count(error: "Supabase answered 503")]); XCTAssertEqual(vault.value, "R1", "only a refused token signs out")
+    }
+    func testCountsSayWhatIsWrong() async throws {
+        let s = try await signedIn(); for (t, code) in [("bad", 400), ("shut", 403), ("down", 500), ("odd", 200)] { FakeServer.instead["/rest/v1/" + t] = (code, [:]) }
+        let c = await s.counts(["bad", "shut", "down", "odd"].map { .init(table: $0) } + [.init(table: "a", filters: [.init(column: "a b", test: "eq.1")])])
+        XCTAssertEqual(c.map(\.error), ["Check the column names for bad", "No access to shut", "Supabase answered 500", "Supabase did not return a count", "Check the column names for a"])
+        FakeServer.plain = true; let p = await s.counts([.init(table: "plain")]); XCTAssertEqual(p[0].error, "Supabase answered 0")
+    }
+    func testLeavingStopsTheQuestions() async throws {
+        let s = try await signedIn(); FakeServer.silent = ["/rest/v1/a", "/rest/v1/b"]; let began = Date.now // these never answer, so only the cancelling can end them
+        let c = await Task { withUnsafeCurrentTask { $0?.cancel() }; return await s.counts([.init(table: "a"), .init(table: "b")]) }.value
+        XCTAssertEqual(c.map(\.n), [nil, nil]); XCTAssertLessThan(Date.now.timeIntervalSince(began), 10)
+    }
     func testSignOut() async throws { let s = try await signedIn(); let st = await s.signOut(); XCTAssertFalse(st.signedIn); XCTAssertNil(vault.value) }
 }
 
@@ -196,6 +284,11 @@ final class PrivateWidgetTests: XCTestCase {
         XCTAssertEqual(q[0], CountQuery(table: "orders", filters: [.init(column: "status", test: "eq.open")]))
         XCTAssertEqual(q[1].filters.map(\.test), ["gte.2026-01-02T23:00:00.000Z", "lte.2026-01-11T12:00:00.000Z"])
     }
+    func testARowWithoutFilters() throws {
+        let w = try PrivateWidget.read(Self.code(#"{"type":"shop","name":"Shop","groups":[{"title":"Orders","rows":[{"label":"All","table":"orders"}]}],"headlines":[{"key":"all","label":"All","row":0,"caption":"orders"}]}"#))
+        XCTAssertEqual(w.queries(), [CountQuery(table: "orders")]); XCTAssertNil(w.headlines[0].alertRow)
+        let now = ISO8601DateFormatter().date(from: "2026-01-10T12:00:00Z")!; XCTAssertEqual(PrivateWidget.fill("gte.{now}", now), "gte.2026-01-10T12:00:00.000Z"); XCTAssertEqual(PrivateWidget.fill("eq.{later}", now), "eq.{later}")
+    }
     func testBadCodes() {
         for bad in ["", "hello", "mensola1.", "mensola1.!!!!", "mensola1.AAAA", Self.code("{}"), Self.code(Self.shop.replacingOccurrences(of: #""row":0"#, with: #""row":9"#)), Self.code(Self.shop.replacingOccurrences(of: #""alertRow":1"#, with: #""alertRow":-1"#)),
                     Self.code(Self.shop.replacingOccurrences(of: #""type":"shop""#, with: #""type":"../x""#)), Self.code(Self.shop.replacingOccurrences(of: #"["status","eq.open"]"#, with: #"["status"]"#)), Self.code(Self.shop.replacingOccurrences(of: #""name":"Shop""#, with: #""name":"Shop","tone":99"#)),
@@ -209,6 +302,7 @@ final class PrivateWidgetTests: XCTestCase {
 
 final class FakeGitHub: URLProtocol {
     static let lock = NSLock(); static var seen: [URLRequest] = [], good = "ghp_" + String(repeating: "a", count: 30), notifications = 200, partial = false
+    static var instead: [String: (code: Int, body: Any)] = [:], plain = false
     override class func canInit(with r: URLRequest) -> Bool { true }
     override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
     override func stopLoading() {}
@@ -222,6 +316,8 @@ final class FakeGitHub: URLProtocol {
         if auth != nil && !ok { return send(401) }
         func pr(_ n: Int, _ state: Any) -> [String: Any] { ["title": "PR \(n)", "url": "https://github.com/o/r/pull/\(n)", "number": n, "isDraft": false, "repository": ["nameWithOwner": "o/r"], "commits": ["nodes": [["commit": ["statusCheckRollup": state]]]]] }
         func repo(_ name: String) -> [String: Any] { ["full_name": name, "stargazers_count": 5, "forks_count": 1, "open_issues_count": 2, "pushed_at": "2026-01-01T00:00:00Z", "html_url": "https://github.com/" + name] }
+        if Self.plain { client?.urlProtocol(self, didReceive: URLResponse(url: request.url!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil), cacheStoragePolicy: .notAllowed); client?.urlProtocolDidFinishLoading(self); return }
+        if let a = Self.instead[path] { return send(a.code, a.body) }
         switch path {
         case "/user": ok ? send(200, ["login": "octo"]) : send(401)
         case "/graphql":
@@ -238,7 +334,7 @@ final class FakeGitHub: URLProtocol {
 }
 final class GitHubTests: XCTestCase {
     var dir: URL!, vault: Vault!
-    override func setUp() { FakeGitHub.seen = []; FakeGitHub.good = "ghp_" + String(repeating: "a", count: 30); FakeGitHub.notifications = 200; FakeGitHub.partial = false; dir = FileManager.default.temporaryDirectory.appendingPathComponent("g-" + UUID().uuidString); vault = Vault() }
+    override func setUp() { FakeGitHub.seen = []; FakeGitHub.good = "ghp_" + String(repeating: "a", count: 30); FakeGitHub.notifications = 200; FakeGitHub.partial = false; FakeGitHub.instead = [:]; FakeGitHub.plain = false; dir = FileManager.default.temporaryDirectory.appendingPathComponent("g-" + UUID().uuidString); vault = Vault() }
     func client() -> GitHubClient { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [FakeGitHub.self]; return GitHubClient(folder: dir, secrets: vault, session: URLSession(configuration: c)) }
 
     func testConnectAndInbox() async throws {
@@ -267,5 +363,73 @@ final class GitHubTests: XCTestCase {
         _ = try await c.signIn(FakeGitHub.good); r = try await c.repo("o/private"); XCTAssertEqual(r.full_name, "o/private")
         r = try await c.repo("org/public"); XCTAssertEqual(r.full_name, "org/public", "falls back to no token")
     }
+    func testBeforeConnecting() async { let c = client(), s = await c.status(); XCTAssertEqual(s, .init()); do { _ = try await c.inbox(); XCTFail() } catch { XCTAssertEqual(Problem.say(error), "Connect GitHub in Settings") } }
+    func testAnInboxWithGaps() async throws {
+        let c = client(); _ = try await c.signIn(FakeGitHub.good); FakeGitHub.notifications = 403
+        FakeGitHub.instead["/graphql"] = (200, ["data": ["mine": ["issueCount": 1, "nodes": [["title": "T", "url": "u", "number": 4], ["title": "no number"]]]]]); var box = try await c.inbox()
+        XCTAssertEqual(box, .init(mine: .init(count: 1, items: [.init(title: "T", repo: "", number: 4, url: "u")]))); XCTAssertEqual(box.failing, 0)
+        FakeGitHub.instead["/graphql"] = (200, ["data": ["mine": [String: Any]()]]); box = try await c.inbox(); XCTAssertEqual(box, .init())
+    }
+    func testGitHubSaysWhatIsWrong() async throws {
+        let c = client(); _ = try await c.signIn(FakeGitHub.good)
+        for (code, body, want) in [(200, ["errors": [["message": "Try again"]]], "Try again"), (200, [:], "GitHub did not answer the question"), (429, [:], "Limit reached, try later"), (502, [:], "GitHub answered 502")] as [(Int, [String: Any], String)] {
+            FakeGitHub.instead["/graphql"] = (code, body); do { _ = try await c.inbox(); XCTFail(want) } catch { XCTAssertEqual(Problem.say(error), want) }
+        }
+        FakeGitHub.plain = true; do { _ = try await c.inbox(); XCTFail() } catch { XCTAssertEqual(Problem.say(error), "GitHub answered 0") }
+        let on = await c.status().signedIn; XCTAssertTrue(on, "none of these signs out")
+    }
     func testSignOut() async throws { let c = client(); _ = try await c.signIn(FakeGitHub.good); let s = await c.signOut(); XCTAssertFalse(s.signedIn); XCTAssertNil(vault.value) }
+}
+
+// MARK: The public widgets, against a stand-in web
+
+final class FakeWeb: URLProtocol {
+    static let lock = NSLock(); static var answers: [String: (code: Int, text: String)] = [:], seen: [URL] = [], plain = false
+    override class func canInit(with r: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
+    override func stopLoading() {}
+    override func startLoading() {
+        Self.lock.lock(); defer { Self.lock.unlock() }; let u = request.url!, a = Self.answers[u.host! + u.path] ?? (404, ""); Self.seen.append(u)
+        client?.urlProtocol(self, didReceive: Self.plain ? URLResponse(url: u, mimeType: nil, expectedContentLength: 0, textEncodingName: nil) : HTTPURLResponse(url: u, statusCode: a.code, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(a.text.utf8)); client?.urlProtocolDidFinishLoading(self)
+    }
+}
+final class NetTests: XCTestCase {
+    private var real: URLSession!
+    override func setUp() { real = Net.session; let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [FakeWeb.self]; Net.session = URLSession(configuration: c); FakeWeb.answers = [:]; FakeWeb.seen = []; FakeWeb.plain = false }
+    override func tearDown() { Net.session = real }
+    private func says(_ want: String, _ work: () async throws -> Void) async { do { try await work(); XCTFail(want) } catch { XCTAssertEqual(Problem.say(error), want) } }
+    private func query(_ u: URL?) -> [String: String] { Dictionary(uniqueKeysWithValues: (u.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems ?? []).map { ($0.name, $0.value ?? "") }) }
+
+    func testTheRealSessionGivesUpAndKeepsNothing() { let c = real.configuration; XCTAssertEqual(c.timeoutIntervalForRequest, 12); XCTAssertEqual(c.httpAdditionalHeaders?["User-Agent"] as? String, "Mensola"); XCTAssertEqual(c.urlCache?.diskCapacity ?? 0, 0, "nothing on the disk") }
+    func testOnlyWebAddresses() async { for bad in ["", "hello", "file:///etc/hosts", "https://", "ftp://x.test/a"] { await says("Only web addresses work here") { _ = try await Net.data(bad) } }; XCTAssertTrue(FakeWeb.seen.isEmpty) }
+    func testProblems() async {
+        for (code, want) in [(404, "Not found"), (403, "Limit reached, try later"), (429, "Limit reached, try later"), (500, "The site answered 500")] { FakeWeb.answers["x.test/a"] = (code, ""); await says(want) { _ = try await Net.data("https://x.test/a") } }
+        FakeWeb.answers["api.frankfurter.dev/v1/latest"] = (200, "<html>"); await says("The answer was not in the expected form") { _ = try await Net.rates() }
+        FakeWeb.plain = true; await says("The site answered 0") { _ = try await Net.data("https://x.test/a") }
+    }
+    func testCities() async throws {
+        let at = "geocoding-api.open-meteo.com/v1/search"; FakeWeb.answers[at] = (200, #"{"results":[{"name":"Rome","admin1":"Lazio","country":"Italy","latitude":41.9,"longitude":12.5},{"name":"Rome","country":"United States","latitude":34.3,"longitude":-85.2}]}"#)
+        var c = try await Net.cities("São & Co=1"); XCTAssertEqual(c, [.init(name: "Rome", area: "Lazio, Italy", lat: 41.9, lon: 12.5), .init(name: "Rome", area: "United States", lat: 34.3, lon: -85.2)])
+        XCTAssertEqual(query(FakeWeb.seen.last), ["count": "5", "name": "São & Co=1"], "what is typed stays one value")
+        FakeWeb.answers[at] = (200, "{}"); c = try await Net.cities("zzz"); XCTAssertEqual(c, [])
+    }
+    func testWeather() async throws {
+        FakeWeb.answers["api.open-meteo.com/v1/forecast"] = (200, #"{"current":{"temperature_2m":7.5,"weather_code":80,"wind_speed_10m":12,"is_day":0},"daily":{"time":["2026-01-05","2026-01-06","2026-01-07"],"weather_code":[1,2,3],"temperature_2m_max":[9,10],"temperature_2m_min":[1,2,3],"precipitation_probability_max":[40,null,5]}}"#)
+        let w = try await Net.weather(lat: 41.9, lon: 12.5); XCTAssertEqual(w.temp, 7.5); XCTAssertEqual(w.code, 80); XCTAssertEqual(w.wind, 12); XCTAssertFalse(w.isDay)
+        XCTAssertEqual(w.days, [.init(date: "2026-01-05", code: 1, hi: 9, lo: 1, rain: 40), .init(date: "2026-01-06", code: 2, hi: 10, lo: 2, rain: 0)], "a day with a missing value is left out")
+        let q = query(FakeWeb.seen.last); XCTAssertEqual(q["latitude"], "41.9"); XCTAssertEqual(q["longitude"], "12.5")
+    }
+    func testRatesAndNumbers() async throws {
+        FakeWeb.answers["api.frankfurter.dev/v1/latest"] = (200, #"{"base":"EUR","rates":{"USD":1.1}}"#); let r = try await Net.rates(); XCTAssertEqual(r, ["USD": 1.1, "EUR": 1])
+        FakeWeb.answers["api.frankfurter.dev/v1/latest"]?.text = #"{"rates":{"EUR":0.9}}"#; let e = try await Net.rates(); XCTAssertEqual(e, ["EUR": 1], "a euro is always a euro")
+        FakeWeb.answers["x.test/stats"] = (200, #"{"data":[{"visitors":"42"}]}"#); let n = try await Net.number("https://x.test/stats", path: "data[0].visitors"); XCTAssertEqual(n, 42)
+        await says("No number found at that path") { _ = try await Net.number("https://x.test/stats", path: "data[1]") }
+    }
+    func testCalendarAddress() async throws {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        FakeWeb.answers["x.test/me.ics"] = (200, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:\(f.string(from: .now.addingTimeInterval(86400)))\r\nSUMMARY:Dive\r\nEND:VEVENT\r\nEND:VCALENDAR")
+        let e = try await Net.events("webcal://x.test/me.ics"); XCTAssertEqual(e.map(\.title), ["Dive"]); XCTAssertEqual(FakeWeb.seen.last?.scheme, "https")
+        FakeWeb.answers["x.test/me.ics"] = (200, "<html>"); await says("That address is not a calendar") { _ = try await Net.events("https://x.test/me.ics") }
+    }
 }
