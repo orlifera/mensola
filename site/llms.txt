@@ -12,7 +12,7 @@
 - Weather: The sky now, the wind, and five days with the chance of rain.
 - Calendar: A month view, and the next two weeks from any iCal address, such as Google Calendar.
 - Countdown: The days left until a date you choose.
-- Launcher: Apps, folders, files and web links. Drop an app on the bar to pin it.
+- Launcher: Apps, folders, files and web links. Choose them in the settings, and give a link its own icon.
 - Most used: The three to eight apps you spend the most time in, worked out on your Mac.
 - Now playing: The song, with play, pause and skip for Spotify and Music. Spotify shows its cover too.
 - File tray: Park files here and drag them out later. The originals stay where they are.

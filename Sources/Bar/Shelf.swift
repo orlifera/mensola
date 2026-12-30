@@ -1,6 +1,13 @@
 import AppKit
 import SwiftUI
 
+/// While this is on, tiles can be dragged to a new place and do nothing else. Not saved.
+@MainActor @Observable final class EditMode {
+    static let shared = EditMode()
+    private(set) var on = false
+    func set(_ v: Bool) { guard v != on else { return }; on = v; Shelf.shared.bars.values.forEach { $0.closeCard() }; Shelf.shared.pointerMoved() }
+}
+
 /// All the bars, one per chosen display, and the reasons they may be out of sight.
 @MainActor final class Shelf {
     static let shared = Shelf()
@@ -36,7 +43,7 @@ import SwiftUI
         if on != fullScreen { fullScreen = on; refresh() }
     }
     func toggle() { hiddenByUser.toggle(); if !hiddenByUser { bars.values.forEach { $0.away = false } }; refresh() }
-    func refresh() { bars.values.forEach { $0.apply() } }
+    func refresh() { if hidden { EditMode.shared.set(false) }; bars.values.forEach { $0.apply() } }
 
     func rebuild() {
         let all = NSScreen.screens, want = store.state.display

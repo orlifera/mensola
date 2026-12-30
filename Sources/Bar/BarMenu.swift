@@ -13,15 +13,19 @@ import AppKit
     static func make(for id: String?) -> NSMenu {
         let m = NSMenu(); m.autoenablesItems = false
         if let id, let w = store.widget(id), let info = Widgets.info(w.type) {
-            let ids = store.drawn, i = ids.firstIndex(of: id) ?? 0
-            m.addItem(Item("Move back", enabled: i > 0) { store.step(id, -1) }); m.addItem(Item("Move forward", enabled: i < ids.count - 1) { store.step(id, 1) })
-            if !info.noCard {
+            if let edit = info.edit { m.addItem(Item("Edit apps…") { edit(id) }) }
+            if EditMode.shared.on {
+                let ids = store.drawn, i = ids.firstIndex(of: id) ?? 0
+                m.addItem(Item("Move back", enabled: i > 0) { store.step(id, -1) }); m.addItem(Item("Move forward", enabled: i < ids.count - 1) { store.step(id, 1) })
+            }
+            if !info.noSize {
                 let sizes = NSMenu(); for (v, t) in [("compact", "Compact"), ("regular", "Regular"), ("wide", "Wide")] { sizes.addItem(Item(t, on: (w.size ?? "regular") == v) { store.edit(id) { $0.size = v } }) }
                 let s = NSMenuItem(title: "Size", action: nil, keyEquivalent: ""); s.submenu = sizes; m.addItem(s)
             }
             m.addItem(Item("Remove from bar") { store.remove(id) }); m.addItem(.separator())
         }
-        m.addItem(Item("Add widgets…") { SettingsWindow.show("Widgets") }); m.addItem(Item("Hide bar") { Shelf.shared.toggle() }); m.addItem(Item("Quit Mensola") { NSApp.terminate(nil) })
+        let editing = EditMode.shared.on
+        m.addItem(Item(editing ? "Done editing" : "Edit bar") { EditMode.shared.set(!editing) }); m.addItem(Item("Add widgets…") { SettingsWindow.show("Widgets") }); m.addItem(Item("Hide bar") { Shelf.shared.toggle() }); m.addItem(Item("Quit Mensola") { NSApp.terminate(nil) })
         return m
     }
 }

@@ -17,6 +17,10 @@ import AppKit
         func id(_ type: String) -> String { store.profile.widgets.first { $0.type == type }?.id ?? "" }
         switch cmd {
         case "card": bar.showCard(id(w[1]))
+        case "editbar": EditMode.shared.set(w[1] == "on")
+        case "launcher": SettingsWindow.editLauncher(id("launcher"))
+        case "linkicon": LauncherWidget.setIcon(id("launcher"), w[1], w.count > 2 ? LinkIcons.add(URL(fileURLWithPath: w[2])) : nil)
+        case "menu": return BarMenu.make(for: id(w[1])).items.map(\.title).joined(separator: "|")
         case "close": bar.closeCard()
         case "settings": SettingsWindow.show(w[1])
         case "toggle": Shelf.shared.toggle()

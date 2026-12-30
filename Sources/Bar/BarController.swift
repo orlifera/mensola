@@ -104,15 +104,15 @@ private final class FirstClickView<V: View>: NSHostingView<V> { override func ac
         if away { if Placement.touches(p, bar: home, screen: screen.frame, edge: edge) { away = false }; return }
         // The strip between the bar and the screen edge counts as inside.
         let reach = home.union(Placement.away(home, screen: screen.frame, edge: edge)).insetBy(dx: -4, dy: -4)
-        if open != nil || Shelf.shared.hold > 0 || reach.contains(p) { leaving?.invalidate(); leaving = nil }
+        if open != nil || Shelf.shared.hold > 0 || EditMode.shared.on || reach.contains(p) { leaving?.invalidate(); leaving = nil }
         else if leaving == nil {
-            leaving = Timer.scheduledTimer(withTimeInterval: 0.9, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.leaving = nil; if self?.open == nil, store.state.autohide { self?.away = true } } }
+            leaving = Timer.scheduledTimer(withTimeInterval: 0.9, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.leaving = nil; if self?.open == nil, !EditMode.shared.on, store.state.autohide { self?.away = true } } }
         }
     }
 
     // MARK: Card
 
-    func toggleCard(_ id: String) { if open == id { closeCard() } else { showCard(id) } }
+    func toggleCard(_ id: String) { if EditMode.shared.on { return }; if open == id { closeCard() } else { showCard(id) } }
     func showCard(_ id: String) {
         guard let w = store.widget(id), let info = Widgets.info(w.type), !info.noCard else { closeCard(); return }
         for b in Shelf.shared.bars.values { b.closeCard() }

@@ -3,13 +3,15 @@ import SwiftUI
 /// One widget: a face for the tile and a card that opens from it.
 struct WidgetInfo {
     var type: String, name: String, about: String, tone: Int, symbol: String
-    var noCard = false, hasControls = false
+    var noCard = false, noSize = false, hasControls = false
     /// Drawn straight on the bar, without a tile behind it.
     var bare: (WidgetItem) -> Bool = { _ in false }
     /// Seconds between redraws, for faces that show the time.
     var tick: (WidgetItem) -> TimeInterval? = { _ in nil }
     var fill: (Date) -> Double? = { _ in nil }
     var drop: ((String, [URL]) -> Void)?
+    /// Opens this widget's editor in the settings, for widgets that are not edited in a card.
+    var edit: ((String) -> Void)?
     var face: (WidgetItem, Date) -> AnyView = { _, _ in AnyView(EmptyView()) }
     var card: (WidgetItem, Date) -> AnyView = { _, _ in AnyView(EmptyView()) }
 }
@@ -20,7 +22,7 @@ struct WidgetInfo {
     /// The built-in widgets and any a code has added.
     static var all: [WidgetInfo] { builtIn + PrivateWidgets.shared.list.map(PrivateTile.info) }
     static func info(_ type: String) -> WidgetInfo? { byType[type] ?? PrivateWidgets.shared.list.first { $0.type == type }.map(PrivateTile.info) }
-    private static let dividerInfo = WidgetInfo(type: "divider", name: "Divider", about: "A thin line to separate groups of tiles", tone: 5, symbol: "line.diagonal", noCard: true)
+    private static let dividerInfo = WidgetInfo(type: "divider", name: "Divider", about: "A thin line to separate groups of tiles", tone: 5, symbol: "line.diagonal", noCard: true, noSize: true)
 }
 
 // MARK: Pieces of a tile

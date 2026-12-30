@@ -5,7 +5,10 @@ import SwiftUI
 @MainActor @Observable final class SettingsWindow {
     static let shared = SettingsWindow()
     var page: String? = "Widgets"
+    /// The launcher whose apps are being edited.
+    var launcher: String?
     @ObservationIgnored private var window: NSWindow?
+    static func editLauncher(_ id: String) { show("Widgets"); shared.launcher = id }
     static func show(_ page: String? = nil) {
         if let page { shared.page = page }
         let w = shared.window ?? {
@@ -27,7 +30,11 @@ struct SettingsView: View {
         } detail: {
             Group { switch model.page { case "Look": LookPage(); case "Position": PositionPage(); case "GitHub": GitHubPage(); case "Supabase": SupabasePage(); case "About": AboutPage(); default: WidgetsPage() } }
                 .formStyle(.grouped).navigationTitle(model.page ?? "Widgets")
-        }.environment(\.locale, Fmt.locale)
+        }
+        .sheet(isPresented: Binding(get: { model.launcher.flatMap(store.widget) != nil }, set: { if !$0 { model.launcher = nil } })) {
+            if let id = model.launcher { LauncherEditor(id: id) { model.launcher = nil } }
+        }
+        .environment(\.locale, Fmt.locale)
     }
 }
 
@@ -45,13 +52,14 @@ private struct WidgetsPage: View {
                     Button("New profile") { let n = Profile(name: "New profile", widgets: []); store.update { $0.profiles.append(n); $0.active = n.id } }
                     if store.state.profiles.count > 1 { Button("Delete profile…", role: .destructive) { deleting = true }.confirmationDialog("Delete the profile \(p.name)?", isPresented: $deleting) { Button("Delete", role: .destructive) { store.deleteProfile(p.id) } } message: { Text("Its widgets and their settings go with it.") } }
                 }
-            } footer: { Text("Each profile is its own bar. Drag tiles on the bar to rearrange them, or drag the rows here. Right-click a tile for its size.") }
+            } footer: { Text("Each profile is its own bar. Drag the rows below to rearrange it, or right-click the bar and choose Edit bar to drag the tiles themselves. Right-click a tile for its size.") }
             Section("On the bar") {
                 if items.isEmpty { Text("This bar is empty. Add something below.").foregroundStyle(.secondary) }
                 List {
                     ForEach(items) { w in if let info = Widgets.info(w.type) {
                         HStack { Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true); Label(info.name, systemImage: info.symbol); Spacer()
-                            if !info.noCard { SizePicker(item: w).labelsHidden().frame(width: 110).accessibilityLabel("Size of \(info.name)") }
+                            if let edit = info.edit { Button("Edit apps…") { edit(w.id) } }
+                            if !info.noSize { SizePicker(item: w).labelsHidden().frame(width: 110).accessibilityLabel("Size of \(info.name)") }
                             IconButton("xmark", "Remove \(info.name)") { store.remove(w.id) } }
                             .accessibilityAction(named: "Move earlier") { store.step(w.id, -1) }.accessibilityAction(named: "Move later") { store.step(w.id, 1) } }
                     }.onMove { from, to in
