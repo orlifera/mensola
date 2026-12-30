@@ -89,13 +89,16 @@ static class Readings
     public static Reading? Now; static (long Idle, long All) last;
     public static void Read()
     {
+        var sw = Stopwatch.StartNew(); double T() { var t = sw.Elapsed.TotalMilliseconds; sw.Restart(); return Math.Round(t, 1); } double Cpu() => Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds;
+        Host.Log($"cpu before {Cpu()}"); T();
         if (!Native.GetSystemTimes(out long idle, out long kernel, out long user)) return; long all = kernel + user; // the kernel time has the idle time in it
         var w = last; last = (idle, all); // the first reading is the average since the PC started
         int cpu = all > w.All ? (int)Math.Clamp(Math.Round(100.0 * (1 - (double)(idle - w.Idle) / (all - w.All))), 0, 100) : 0;
         var m = new Native.MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<Native.MEMORYSTATUSEX>() }; Native.GlobalMemoryStatusEx(ref m);
-        double free = 0, disk = 0; try { var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!); free = d.AvailableFreeSpace; disk = d.TotalSize; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        var p = Forms.SystemInformation.PowerStatus; bool has = (p.BatteryChargeStatus & Forms.BatteryChargeStatus.NoSystemBattery) == 0 && p.BatteryLifePercent <= 1;
+        var t1 = T(); double free = 0, disk = 0; try { var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!); free = d.AvailableFreeSpace; disk = d.TotalSize; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        var t2 = T(); var p = Forms.SystemInformation.PowerStatus; bool has = (p.BatteryChargeStatus & Forms.BatteryChargeStatus.NoSystemBattery) == 0 && p.BatteryLifePercent <= 1;
         Now = new(cpu, (int)m.dwMemoryLoad, m.ullTotalPhys - m.ullAvailPhys, m.ullTotalPhys, free, disk, has ? (int)Math.Round(p.BatteryLifePercent * 100) : null, p.PowerLineStatus == Forms.PowerLineStatus.Online, TimeSpan.FromMilliseconds(Environment.TickCount64));
+        var t3 = T(); Host.Log($"times {t1} disk {t2} power {t3} cpu {Cpu()}"); App.Run(async () => { await Task.Delay(300); Host.Log($"after drawing: cpu {Cpu()}, main thread {T()}"); });
     }
 }
 
