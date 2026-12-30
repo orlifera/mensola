@@ -1,0 +1,35 @@
+using System;
+using System.Windows;
+using System.Windows.Interop;
+using Kit;
+
+namespace Mensola;
+
+/// A window of glass without a frame, placed in real pixels: the bar, and the cards that open from it.
+class Glass : Window
+{
+    readonly bool takesKeys;
+    public IntPtr Handle { get; private set; }
+    public Glass(string title, bool takesKeys)
+    {
+        this.takesKeys = takesKeys; Title = title; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true; ShowActivated = false;
+        WindowStartupLocation = WindowStartupLocation.Manual; Left = Top = -32000; Width = Height = 100; FontFamily = Ui.Font; UseLayoutRounding = true;
+    }
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e); Handle = new WindowInteropHelper(this).Handle;
+        // A tool window is on every virtual desktop and never in Alt+Tab.
+        long style = (long)Native.GetWindowLongPtr(Handle, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW | (takesKeys ? 0 : Native.WS_EX_NOACTIVATE);
+        Native.SetWindowLongPtr(Handle, Native.GWL_EXSTYLE, (IntPtr)style);
+        HwndSource.FromHwnd(Handle)!.AddHook(Hook); Theme.Dress(this); Native.DefWindowProc(Handle, Native.WM_NCACTIVATE, 1, -1);
+    }
+    IntPtr Hook(IntPtr h, int m, IntPtr w, IntPtr l, ref bool handled)
+    {
+        // Windows draws the glass of a window that is not in use as a plain colour, and the bar never is in use.
+        if (m == Native.WM_NCACTIVATE) { handled = true; return Native.DefWindowProc(h, m, 1, -1); }
+        if (m == Native.WM_MOUSEACTIVATE && !takesKeys) { handled = true; return 3; } // no activation, but the click counts
+        Hear(m, w); return IntPtr.Zero;
+    }
+    protected virtual void Hear(int message, IntPtr w) { }
+    public void PlaceAt(Native.RECT r) => Native.SetWindowPos(Handle, Native.HWND_TOPMOST, r.Left, r.Top, r.Width, r.Height, Native.SWP_NOACTIVATE);
+}
