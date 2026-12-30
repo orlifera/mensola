@@ -28,7 +28,7 @@ sealed record Face(string Key, string Say, Func<TileLook, UIElement> Draw)
 /// One tile of the bar. It is a button, so that screen readers can use it as well.
 sealed class Tile : Button
 {
-    readonly Action<string> open; readonly Border box = new(), level = new() { VerticalAlignment = VerticalAlignment.Bottom, Opacity = 0.26 }; readonly Grid all = new(); readonly ContentPresenter face = new(); readonly Rectangle dashes = new() { StrokeDashArray = [4, 3], IsHitTestVisible = false, StrokeThickness = 1 };
+    readonly Action<string> open; readonly Border box = new(), level = new() { Opacity = 0.26 }; readonly Grid all = new(); readonly ContentPresenter face = new(); readonly Rectangle dashes = new() { StrokeDashArray = [4, 3], IsHitTestVisible = false, StrokeThickness = 1 };
     string was = ""; bool pressable;
     public string Id => (string)Tag;
     public Tile(string id, Action<string> open)
@@ -53,6 +53,8 @@ sealed class Tile : Button
         dashes.Visibility = fileOver || Shelf.Editing ? Visibility.Visible : Visibility.Collapsed; dashes.StrokeThickness = fileOver ? 2 : 1; dashes.RadiusX = dashes.RadiusY = 7 * App.State.Size;
         dashes.Stroke = fileOver ? Look.Accent(3) : new SolidColorBrush(Theme.Text) { Opacity = 0.5 };
     }
+    /// The lower part in one colour, with a straight edge.
+    static Brush Filled(Brush b, double part) { var c = ((SolidColorBrush)b).Color; var none = Color.FromArgb(0, c.R, c.G, c.B); return new LinearGradientBrush([new(none, 0), new(none, 1 - part), new(c, 1 - part), new(c, 1)], 90); }
     public void Refresh()
     {
         if (App.State.Widget(Id) is not { } w || Widgets.Info(w.Type) is not { } i) return; var f = i.Face(w); double? fill = i.Fill?.Invoke();
@@ -63,7 +65,7 @@ sealed class Tile : Button
         box.MaxWidth = side || bare || divider ? double.PositiveInfinity : (look.Wide ? 260 : i.Widest) * k;
         // Up to 1.5 px less at the bottom, where the line of text has room of its own.
         face.Margin = divider ? default : bare ? side ? new Thickness(0, 3 * k, 0, 3 * k) : new Thickness(3 * k, 0, 3 * k, 0) : new Thickness((look.Compact ? 9 : 11) * k, 7 * k, (look.Compact ? 9 : 11) * k, 7 * k);
-        level.Background = look.Tone.Accent; level.CornerRadius = new CornerRadius(8 * k); level.Visibility = fill > 0.001 ? Visibility.Visible : Visibility.Collapsed; level.Height = Math.Clamp(fill ?? 0, 0, 1) * (side ? 56 : 66) * k;
+        level.Background = Filled(look.Tone.Accent, Math.Clamp(fill ?? 0, 0, 1)); level.CornerRadius = new CornerRadius(8 * k); level.Visibility = fill > 0.001 ? Visibility.Visible : Visibility.Collapsed;
         this.Named(string.Join(", ", new[] { i.Name, f.Say }.Where(x => x != ""))); ToolTip = bare || divider ? null : i.Name; Edges();
     }
 }

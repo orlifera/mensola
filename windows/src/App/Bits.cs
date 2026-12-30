@@ -50,7 +50,7 @@ static class Bits
         return t;
     }
     static readonly ControlTemplate plain = Shape(false), soft = Shape(true); static readonly Style none = new(typeof(Button));
-    public static void Bare(Button b, bool hover = false) { b.Style = none; b.Template = hover ? soft : plain; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.VerticalContentAlignment = VerticalAlignment.Stretch; }
+    public static void Bare(Button b, bool hover = false) { b.Style = none; b.Template = hover ? soft : plain; b.BorderThickness = b.Padding = default; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.VerticalContentAlignment = VerticalAlignment.Stretch; }
     /// Anything that can be clicked: a line of a list, an icon.
     public static Button Press(UIElement content, string name, Action a, bool hover = true)
     {
@@ -76,7 +76,7 @@ static class Bits
 
     public static (Grid Box, TextBox Text) Field(string name, string prompt, string value = "", Action? enter = null)
     {
-        var t = new TextBox { Text = value, VerticalContentAlignment = VerticalAlignment.Center }.Named(name); var p = Line(prompt, faint: true); p.IsHitTestVisible = false; p.Margin = new Thickness(11, 0, 11, 1); p.VerticalAlignment = VerticalAlignment.Center;
+        var t = new TextBox { Text = value, VerticalContentAlignment = VerticalAlignment.Center }.Named(name); var p = Line(prompt, faint: true); p.IsHitTestVisible = false; p.Margin = new Thickness(13, 0, 11, 1); p.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHelpText(t, prompt); void Show() => p.Visibility = t.Text == "" ? Visibility.Visible : Visibility.Hidden; Show(); t.TextChanged += (_, _) => Show();
         if (enter != null) t.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; enter(); } };
         var g = new Grid(); g.Children.Add(t); g.Children.Add(p); return (g, t);
@@ -89,7 +89,7 @@ static class Bits
     }
     public static Grid Password(string name, string prompt, Action enter, out PasswordBox box)
     {
-        var t = new PasswordBox { VerticalContentAlignment = VerticalAlignment.Center }.Named(name); box = t; var p = Line(prompt, faint: true); p.IsHitTestVisible = false; p.Margin = new Thickness(11, 0, 11, 1); p.VerticalAlignment = VerticalAlignment.Center;
+        var t = new PasswordBox { VerticalContentAlignment = VerticalAlignment.Center }.Named(name); box = t; var p = Line(prompt, faint: true); p.IsHitTestVisible = false; p.Margin = new Thickness(13, 0, 11, 1); p.VerticalAlignment = VerticalAlignment.Center;
         t.PasswordChanged += (_, _) => p.Visibility = t.SecurePassword.Length == 0 ? Visibility.Visible : Visibility.Hidden; t.KeyDown += (_, e) => { if (e.Key == Key.Enter) enter(); }; var g = new Grid(); g.Children.Add(t); g.Children.Add(p); return g;
     }
     /// A few choices next to each other.

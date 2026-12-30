@@ -30,7 +30,7 @@ static partial class Widgets
         Card = _ =>
         {
             var (box, t) = Bits.Field("Note", "Write anything. It saves as you type.", App.Data.Note); t.AcceptsReturn = true; t.TextWrapping = TextWrapping.Wrap; t.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; t.Height = 230; t.VerticalContentAlignment = VerticalAlignment.Top; t.CaretIndex = t.Text.Length;
-            ((FrameworkElement)box.Children[1]).VerticalAlignment = VerticalAlignment.Top; ((FrameworkElement)box.Children[1]).Margin = new Thickness(11, 6, 11, 0); t.TextChanged += (_, _) => App.Edit(d => d with { Note = t.Text.Replace("\r\n", "\n") }); return box;
+            ((FrameworkElement)box.Children[1]).VerticalAlignment = VerticalAlignment.Top; ((FrameworkElement)box.Children[1]).Margin = new Thickness(13, 6, 11, 0); t.TextChanged += (_, _) => App.Edit(d => d with { Note = t.Text.Replace("\r\n", "\n") }); return box;
         }
     };
 
@@ -62,7 +62,7 @@ static partial class Widgets
         Card = id =>
         {
             var (box, t) = Bits.Field("What is it?", "Launch", Item(id).Text("label")); t.TextChanged += (_, _) => App.Set(id, "label", t.Text.Trim()); var at = Day.Date(Item(id).Text("date"));
-            var c = new Calendar { SelectedDate = at?.ToDateTime(default), DisplayDate = (at ?? App.Today).ToDateTime(default), FirstDayOfWeek = DayOfWeek.Monday, HorizontalAlignment = HorizontalAlignment.Center, Language = global::System.Windows.Markup.XmlLanguage.GetLanguage("en-GB") }.Named("Date");
+            var c = new Calendar { SelectedDate = at?.ToDateTime(default), DisplayDate = (at ?? App.Today).ToDateTime(default), FirstDayOfWeek = DayOfWeek.Monday, HorizontalAlignment = HorizontalAlignment.Center, Language = global::System.Windows.Markup.XmlLanguage.GetLanguage("en-GB"), LayoutTransform = new System.Windows.Media.ScaleTransform(0.94, 0.94) /* or the ring around a day is cut off */ }.Named("Date");
             c.SelectedDatesChanged += (_, _) => { if (c.SelectedDate is { } d) App.Set(id, "date", d.ToString("yyyy-MM-dd", global::System.Globalization.CultureInfo.InvariantCulture)); };
             c.PreviewMouseUp += (_, _) => { if (Mouse.Captured is not null and not Calendar) Mouse.Capture(null); }; // the calendar keeps the mouse, and the next click elsewhere would be lost
             return Ui.Column(10, Ui.Text("What is it?"), box, c);

@@ -5,7 +5,7 @@ $f = New-Object System.Windows.Forms.Form; $f.StartPosition = 'Manual'; $f.BackC
 if ($what -eq 'full') { $f.FormBorderStyle = 'None'; $f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.Text = 'Film' }
 else {
   $f.Bounds = New-Object System.Drawing.Rectangle 60, 60, 260, 200; $f.Text = 'Drag'; $f.TopMost = $true; $f.AllowDrop = $true
-  $f.Add_MouseDown({ $d = New-Object System.Windows.Forms.DataObject; $l = New-Object System.Collections.Specialized.StringCollection; $l.Add($file) | Out-Null; $d.SetFileDropList($l); $f.DoDragDrop($d, 'Copy') | Out-Null })
+  $f.Add_MouseDown({ [IO.File]::AppendAllText($log, "held`n"); $d = New-Object System.Windows.Forms.DataObject; $l = New-Object System.Collections.Specialized.StringCollection; $l.Add($file) | Out-Null; $d.SetFileDropList($l); $r = $f.DoDragDrop($d, 'Copy'); [IO.File]::AppendAllText($log, "let go: $r`n") })
   $f.Add_DragEnter({ $_.Effect = 'Copy' }); $f.Add_DragDrop({ [IO.File]::AppendAllText($log, "dropped $($_.Data.GetFileDropList() -join ',')`n") })
 }
 $f.Add_Shown({ $f.Activate(); [IO.File]::AppendAllText($log, "shown`n") })
