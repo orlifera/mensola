@@ -11,7 +11,7 @@ public sealed class Store<T> where T : class, new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true, PropertyNameCaseInsensitive = true,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, NumberHandling = JsonNumberHandling.AllowReadingFromString,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false), new Lenient() },
     };
     public T State { get; private set; }
     public string Folder { get; }
@@ -20,7 +20,8 @@ public sealed class Store<T> where T : class, new()
     public Action<string> Problem = _ => { };
     string File => Path.Combine(Folder, "state.json");
 
-    public Store(string folder) { Folder = folder; State = Read(File) ?? new T(); }
+    /// Saved at once, so that the file is there from the first start.
+    public Store(string folder) { Folder = folder; State = Read(File) ?? JsonSerializer.Deserialize<T>("{}", Json)!; Save(); }
 
     static T? Read(string file)
     {
@@ -37,13 +38,18 @@ public sealed class Store<T> where T : class, new()
         State = next; Save(); Changed?.Invoke();
     }
     static string Text(T s) => JsonSerializer.Serialize(s, Json);
-    void Save()
+    public void Save()
     {
         try
         {
             Directory.CreateDirectory(Folder); var temporary = File + ".new";
-            System.IO.File.WriteAllText(temporary, Text(State)); System.IO.File.Move(temporary, File, true);
+            System.IO.File.WriteAllText(temporary, Text(State));
+            // Lanterna reads this file every few seconds. While it has it open, Windows refuses to replace it.
+            for (int n = 0; ; n++) try { System.IO.File.Move(temporary, File, true); break; } catch (Exception e) when (n < 20 && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(15); }
+            Saved = true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Problem(e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Saved = false; Problem(e.Message); }
     }
+    /// False when the last save failed; Save tries again.
+    public bool Saved { get; private set; } = true;
 }

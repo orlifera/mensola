@@ -7,4 +7,8 @@
     <RootNamespace>Mensola.Core</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The cities of the public domain time zone database. Windows knows its zones by other names, but understands these. -->
+    <EmbeddedResource Include="zones.txt" LogicalName="zones.txt" />
+  </ItemGroup>
 </Project>
