@@ -3,6 +3,10 @@ import XCTest
 final class CoreTests: XCTestCase {
     func folder() -> URL { let u = FileManager.default.temporaryDirectory.appendingPathComponent("m-" + UUID().uuidString); try! FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }
 
+    func testNextBeat() {
+        func t(_ s: Double) -> Date { Date(timeIntervalSince1970: s) }
+        XCTAssertEqual(t(125).next(every: 60), t(180)); XCTAssertEqual(t(180).next(every: 60), t(240), "on the minute, the next one"); XCTAssertEqual(t(7.25).next(every: 1), t(8))
+    }
     func testCalculator() throws {
         for (s, v) in [("2+3*4", 14), ("(120+35)*1.22", 189.1), ("-2^2", -4), ("2^3^2", 512), ("10%*50", 5), ("1,5+1", 2.5), ("0.1+0.2", 0.3), ("2e3", 2000), ("6÷2×3", 9)] { XCTAssertEqual(try Calculator.run(s), v, s) }
         for s in ["2+", "1/0", "alert(1)", "(2", "", ".", String(repeating: "(", count: 5000)] { XCTAssertThrowsError(try Calculator.run(s), s) }

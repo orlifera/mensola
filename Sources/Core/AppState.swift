@@ -103,6 +103,8 @@ extension KeyedDecodingContainer {
 }
 extension Date {
     var ms: Double { timeIntervalSince1970 * 1000 }
+    /// The next whole minute for 60, the next whole second for 1.
+    func next(every s: TimeInterval) -> Date { Date(timeIntervalSince1970: (timeIntervalSince1970 / s).rounded(.down) * s + s) }
 }
 
 /// Day keys look like 2026-1-5, without padding.

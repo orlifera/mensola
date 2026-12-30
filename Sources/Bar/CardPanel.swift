@@ -89,7 +89,9 @@ extension EnvironmentValues { var closeCard: () -> Void { get { self[CloseKey.se
 /// Redraws its content on a schedule, aligned to whole minutes or seconds, or never.
 struct Ticking<C: View>: View {
     let every: TimeInterval?; @ViewBuilder let content: (Date) -> C
-    var body: some View {
-        if let every { TimelineView(.periodic(from: Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / every).rounded(.down) * every), by: every)) { _ in content(rightNow) } } else { content(rightNow) }
-    }
+    var body: some View { if let every { Beating(beat: Beat.every(every), content: content) } else { content(rightNow) } }
+}
+private struct Beating<C: View>: View {
+    let beat: Beat, content: (Date) -> C
+    var body: some View { let _ = beat.count; content(rightNow) }
 }
