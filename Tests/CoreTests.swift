@@ -154,6 +154,22 @@ final class CoreTests: XCTestCase {
         }
         XCTAssertTrue(ICS.upcoming("BEGIN:VEVENT\nEND:VEVENT\nEND:VEVENT\nBEGIN:", from: from).isEmpty)
     }
+    /// Many heavy rules in one feed share one limit, and old repeating events do not use it up.
+    func testAHostileCalendarCannotKeepTheAppBusy() {
+        let heavy = "RRULE:FREQ=YEARLY;BYDAY=" + (1...60).flatMap { n in ["MO", "TU", "WE", "TH", "FR", "SA", "SU"].map { "\(n)\($0)" } }.joined(separator: ",") + ";COUNT=99999999"
+        let many = "RRULE:FREQ=DAILY;BYMONTHDAY=31;BYMONTH=2;COUNT=5", from = at("2026-01-05T00:00:00Z")
+        for rule in [heavy, many, "RRULE:FREQ=YEARLY;BYDAY=53MO;BYMONTH=2;COUNT=9", "RRULE:FREQ=MONTHLY;BYDAY=" + String(repeating: "9MO,", count: 200)] {
+            let t = (["BEGIN:VCALENDAR"] + (0..<3000).flatMap { ["BEGIN:VEVENT", "UID:\($0)", "DTSTART:19000101T090000Z", rule, "END:VEVENT"] }).joined(separator: "\r\n")
+            let clock = ContinuousClock(), took = clock.measure { _ = ICS.upcoming(t, from: from) }; XCTAssertLessThan(took, .seconds(8), String(rule.prefix(60)))
+        }
+        let zones = (["BEGIN:VCALENDAR"] + (0..<30000).flatMap { ["BEGIN:VEVENT", "DTSTART;TZID=No/Where\($0 % 7):20260106T090000", "END:VEVENT"] }).joined(separator: "\n")
+        XCTAssertEqual(ICS.upcoming(zones, from: from).count, 40)
+    }
+    func testManyOldRepeatingEventsAreAllThere() {
+        let rules = ["FREQ=DAILY", "FREQ=WEEKLY", "FREQ=MONTHLY;BYMONTHDAY=6", "FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=6", "FREQ=DAILY;INTERVAL=7"]
+        let t = (["BEGIN:VCALENDAR"] + (0..<1500).flatMap { ["BEGIN:VEVENT", "UID:\($0)", "SUMMARY:\($0)", "DTSTART:20150106T090000Z", "RRULE:" + rules[$0 % 5], "END:VEVENT"] }).joined(separator: "\r\n")
+        XCTAssertEqual(Set(ICS.upcoming(t, from: at("2026-01-06T00:00:00Z"), days: 1, limit: 9999).map(\.title)).count, 1500)
+    }
     private func days(_ rule: String, from: String = "2026-01-01T00:00:00Z", start: String = "20260101T090000Z", _ n: Int = 60) -> [String] { ICS.upcoming(ics(["UID:1", "DTSTART:" + start, "DURATION:PT1H", "RRULE:" + rule]), from: at(from), days: n).map { String(ISO8601DateFormatter().string(from: $0.start).prefix(10)) } }
     func testCalendarRulesWithMonthsAndDays() {
         XCTAssertEqual(days("FREQ=MONTHLY;BYMONTHDAY=1,-1"), ["2026-01-01", "2026-01-31", "2026-02-01", "2026-02-28", "2026-03-01"])
@@ -184,7 +200,7 @@ final class CoreTests: XCTestCase {
 
 // MARK: Supabase, against a stand-in server
 
-final class Vault: SecretStore, @unchecked Sendable { var value: String?; func read() -> String? { value }; func save(_ v: String) { value = v }; func clear() { value = nil } }
+final class Vault: SecretStore, @unchecked Sendable { var value: String?; var token: String? { value.flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8))["token"] } }; func read() -> String? { value }; func save(_ v: String) { value = v }; func clear() { value = nil } }
 final class FakeServer: URLProtocol {
     static let lock = NSLock(); static var live = "A1", refreshes = 0, offline = false, seen: [URLRequest] = []
     /// Answers for a path that replace the usual one. `silent` paths never answer.
@@ -233,19 +249,34 @@ final class SupabaseTests: XCTestCase {
         let c = await (try signedIn()).counts([.init(table: "leads"), .init(table: "leads", filters: [.init(column: "outcome", test: "is.null")]), .init(table: "phone-lead"), .init(table: "nope"), .init(table: "bad name")])
         XCTAssertEqual(c, [Count(n: 1395), Count(n: 1118), Count(n: 7), Count(error: "No table called nope"), Count(error: "That table name does not look right")])
         let head = FakeServer.seen.last { $0.httpMethod == "HEAD" }; XCTAssertEqual(head?.value(forHTTPHeaderField: "Prefer"), "count=exact")
-        XCTAssertFalse(try String(contentsOf: dir.appendingPathComponent("supabase.json"), encoding: .utf8).contains("right")); XCTAssertEqual(vault.value, "R1")
+        XCTAssertFalse(try String(contentsOf: dir.appendingPathComponent("supabase.json"), encoding: .utf8).contains("right")); XCTAssertEqual(vault.token, "R1")
     }
     func testRestartRefreshesOnceAndSavesTheNewToken() async throws {
         _ = try await signedIn(); let s = client(); let c = await s.counts((0..<8).map { .init(table: "t\($0)") })
-        XCTAssertTrue(c.allSatisfy { $0.n == 7 }); XCTAssertEqual(FakeServer.refreshes, 1); XCTAssertEqual(vault.value, "R2")
+        XCTAssertTrue(c.allSatisfy { $0.n == 7 }); XCTAssertEqual(FakeServer.refreshes, 1); XCTAssertEqual(vault.token, "R2")
     }
     func testExpiredOnServerRetriesOnce() async throws {
         let s = try await signedIn(); FakeServer.live = "REVOKED"; let c = await s.counts((0..<5).map { .init(table: "t\($0)") })
         XCTAssertTrue(c.allSatisfy { $0.n == 7 }, "\(c)"); XCTAssertEqual(FakeServer.refreshes, 1)
     }
     func testOfflineKeepsTheSessionAndABadTokenEndsIt() async throws {
-        _ = try await signedIn(); FakeServer.offline = true; let s = client(); var c = await s.counts([.init(table: "a")]); XCTAssertEqual(c, [Count(error: "No connection")]); XCTAssertEqual(vault.value, "R1")
+        _ = try await signedIn(); FakeServer.offline = true; let s = client(); var c = await s.counts([.init(table: "a")]); XCTAssertEqual(c, [Count(error: "No connection")]); XCTAssertEqual(vault.token, "R1")
         FakeServer.offline = false; FakeServer.refreshes = 5; c = await s.counts([.init(table: "a")]); XCTAssertEqual(c[0].error, "Signed out. Sign in again in Settings"); XCTAssertNil(vault.value)
+    }
+    /// The address sits in a plain file. Whoever changes it must not be sent the token.
+    func testTheTokenOnlyGoesToItsOwnAddress() async throws {
+        _ = try await signedIn(); let file = dir.appendingPathComponent("supabase.json"), good = try String(contentsOf: file, encoding: .utf8), before = FakeServer.seen.count
+        for evil in ["evil.test", "x.test.evil.test", "x.test@evil.test"] {
+            try good.replacingOccurrences(of: "x.test", with: evil).write(to: file, atomically: true, encoding: .utf8)
+            let s = client(), st = await s.status(); XCTAssertFalse(st.signedIn, evil); let c = await s.counts([.init(table: "a")]); XCTAssertEqual(c, [Count(error: "Sign in to Supabase in Settings")])
+        }
+        XCTAssertEqual(FakeServer.seen.count, before, "nothing was sent"); try good.write(to: file, atomically: true, encoding: .utf8)
+        let s = client(), st = await s.status(); XCTAssertTrue(st.signedIn, "the right address still works")
+    }
+    /// Up to 2.2.2 the token was kept without its address, so nobody can tell where it belongs.
+    func testATokenWithoutAnAddressIsNotUsed() async throws {
+        _ = try await signedIn(); vault.value = "R1"; let before = FakeServer.seen.count, s = client(), st = await s.status(); XCTAssertFalse(st.signedIn); XCTAssertEqual(st.email, "o@x.it", "the form is still filled in")
+        _ = await s.counts([.init(table: "a")]); XCTAssertEqual(FakeServer.seen.count, before); let again = try await signedIn().status(); XCTAssertTrue(again.signedIn)
     }
     func testBeforeSigningIn() async throws { let s = client(), st = await s.status(); XCTAssertEqual(st, .init()); let c = await s.counts([.init(table: "a")]); XCTAssertEqual(c, [Count(error: "Sign in to Supabase in Settings")]); XCTAssertEqual(try SupabaseClient.origin("https://x.test:8443/a"), "https://x.test:8443") }
     func testSignInSaysWhatIsWrong() async throws {
@@ -260,7 +291,7 @@ final class SupabaseTests: XCTestCase {
     }
     func testAServerProblemKeepsTheSession() async throws {
         _ = try await signedIn(); FakeServer.instead["/auth/v1/token"] = (503, [:]); let c = await client().counts([.init(table: "a")])
-        XCTAssertEqual(c, [Count(error: "Supabase answered 503")]); XCTAssertEqual(vault.value, "R1", "only a refused token signs out")
+        XCTAssertEqual(c, [Count(error: "Supabase answered 503")]); XCTAssertEqual(vault.token, "R1", "only a refused token signs out")
     }
     func testCountsSayWhatIsWrong() async throws {
         let s = try await signedIn(); for (t, code) in [("bad", 400), ("shut", 403), ("down", 500), ("odd", 200)] { FakeServer.instead["/rest/v1/" + t] = (code, [:]) }

@@ -11,10 +11,12 @@ struct Count: Sendable, Equatable { var n: Int?, error: String? }
 struct CountQuery: Sendable, Equatable { var table: String, filters: [Filter] = []; struct Filter: Sendable, Equatable { var column: String, test: String } }
 
 /// Signs in as the person, so row level security decides what they see. The password is never stored.
+/// The refresh token is kept together with the address it belongs to, and is never sent to another one.
 actor SupabaseClient {
     struct Config: Codable, Equatable, Sendable { var url: String, key: String, email: String }
     struct Status: Equatable, Sendable { var url = "", key = "", email = "", signedIn = false, kept = true }
     private struct Session: Decodable { var access_token: String, refresh_token: String, expires_in: Double? }
+    private struct Kept: Codable { var url: String, token: String }
     private struct HTTPProblem: Error { var status: Int, text: String }
 
     private let file: URL, secrets: SecretStore, http: URLSession
@@ -26,7 +28,8 @@ actor SupabaseClient {
     private func load() {
         guard !loaded else { return }; loaded = true
         cfg = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Config.self, from: $0) }
-        if cfg != nil { refresh = try? secrets.read() }
+        // The address comes from a plain file that others can change. Up to 2.2.2 the token was kept alone; then you sign in once more.
+        if let cfg, (try? Self.origin(cfg.url)) == cfg.url, let s = try? secrets.read(), let k = try? JSONDecoder().decode(Kept.self, from: Data(s.utf8)), k.url == cfg.url { refresh = k.token }
     }
     func status() -> Status { load(); return Status(url: cfg?.url ?? "", key: cfg?.key ?? "", email: cfg?.email ?? "", signedIn: refresh != nil, kept: kept) }
 
@@ -49,10 +52,10 @@ actor SupabaseClient {
         }
         return d
     }
-    private func take(_ d: Data) throws {
+    private func take(_ d: Data, _ cfg: Config) throws {
         guard let s = try? JSONDecoder().decode(Session.self, from: d) else { throw Problem("Supabase did not return a session") }
         access = s.access_token; refresh = s.refresh_token; expires = Date.now.addingTimeInterval(s.expires_in ?? 3600)
-        do { try secrets.save(s.refresh_token); kept = true } catch { kept = false }
+        do { try secrets.save(String(decoding: JSONEncoder().encode(Kept(url: cfg.url, token: s.refresh_token)), as: UTF8.self)); kept = true } catch { kept = false }
     }
 
     func signIn(url: String, key: String, email: String, password: String) async throws -> Status {
@@ -61,7 +64,7 @@ actor SupabaseClient {
         guard !key.isEmpty, !key.contains(where: \.isWhitespace) else { throw Problem("Paste the publishable key") }
         guard !email.isEmpty, !password.isEmpty else { throw Problem("Enter your email and password") }
         let c = Config(url: try Self.origin(url), key: key, email: email)
-        do { let d = try await post("/auth/v1/token?grant_type=password", ["email": email, "password": password], cfg: c); cfg = c; cache = [:]; try take(d) }
+        do { let d = try await post("/auth/v1/token?grant_type=password", ["email": email, "password": password], cfg: c); cfg = c; cache = [:]; try take(d, c) }
         catch let e as HTTPProblem { throw Problem(e.text) }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(c).write(to: file, options: .atomic)
@@ -90,7 +93,7 @@ actor SupabaseClient {
         do {
             let d = try await post("/auth/v1/token?grant_type=refresh_token", ["refresh_token": old], cfg: cfg)
             guard refresh == old else { return } // signed out or in again meanwhile
-            try take(d)
+            try take(d, cfg)
         } catch let e as HTTPProblem {
             if [400, 401, 403].contains(e.status) { if refresh == old { forget() }; throw Problem("Signed out. Sign in again in Settings") }
             throw Problem(e.text)

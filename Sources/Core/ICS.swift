@@ -3,8 +3,11 @@ import Foundation
 struct CalendarEvent: Equatable, Hashable { var title: String, start: Date, end: Date, allDay: Bool }
 
 /// Reads iCalendar text and lists what is coming up, with repeating events expanded.
+/// The text comes from the network, so every number in it is limited before it is used.
 enum ICS {
-    private static let longest: TimeInterval = 3660 * 86400
+    private static let longest: TimeInterval = 3660 * 86400, mostEvents = 20_000, longestRule = 1000
+    /// Steps left for the repeating events of one calendar together. When they run out, the rest of them is left out.
+    private static let work = 400_000
     private struct Line { var name: String, params: [String: String], value: String }
     private struct Raw {
         var uid = "", title = "Untitled", start: Date?, end: Date?, duration: TimeInterval?, allDay = false, zone = TimeZone.current
@@ -20,13 +23,13 @@ enum ICS {
         let to = from.addingTimeInterval(Double(days) * 86400), raws = parse(text)
         var moved: [String: Set<Date>] = [:]
         for r in raws { if let d = r.replaces { moved[r.uid, default: []].insert(d) } }
-        var out: [CalendarEvent] = []
+        var out: [CalendarEvent] = [], left = work
         for r in raws {
             guard !r.cancelled, let s = r.start else { continue }
             let len = r.length
             var starts = [s]
             if r.replaces == nil {
-                if let rule = r.rule { starts = expand(rule, start: s, zone: r.zone, from: from.addingTimeInterval(-len), to: to) ?? [s] }
+                if let rule = r.rule { starts = expand(rule, start: s, zone: r.zone, from: from.addingTimeInterval(-len), to: to, left: &left) ?? [s] }
                 starts = Set(starts + r.extra).subtracting(r.skip).subtracting(moved[r.uid] ?? []).sorted()
             }
             for d in starts {
@@ -43,11 +46,13 @@ enum ICS {
 
     private static func parse(_ text: String) -> [Raw] {
         let unfolded = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n ", with: "").replacingOccurrences(of: "\n\t", with: "")
-        var out: [Raw] = [], cur: Raw?, nested = 0
+        var out: [Raw] = [], cur: Raw?, nested = 0, zones: [String: TimeZone?] = [:]
+        // Looking for a zone that is not there is slow, so each name is looked up once.
+        func date(_ v: String, _ params: [String: String]) -> (date: Date, allDay: Bool, zone: TimeZone)? { ICS.date(v, params) { id in if let z = zones[id] { return z }; let z = zone(named: id); zones[id] = .some(z); return z } }
         for l in unfolded.split(separator: "\n") {
             guard let p = line(String(l)) else { continue }
             if p.name == "BEGIN" { if cur != nil { nested += 1 } else if p.value.uppercased() == "VEVENT" { cur = Raw() }; continue }
-            if p.name == "END" { if nested > 0 { nested -= 1 } else if let c = cur, p.value.uppercased() == "VEVENT" { out.append(c); cur = nil }; continue }
+            if p.name == "END" { if nested > 0 { nested -= 1 } else if let c = cur, p.value.uppercased() == "VEVENT" { out.append(c); cur = nil; if out.count == mostEvents { break } }; continue }
             guard nested == 0, cur != nil else { continue } // alarms inside an event have their own fields
             switch p.name {
             case "UID": cur!.uid = p.value
@@ -88,10 +93,10 @@ enum ICS {
         for c in s { if c.isASCII, c.isNumber { if n.count < 9 { n.append(c) } } else { total += (Double(n) ?? 0) * (["W": 604800, "D": 86400, "H": 3600, "M": 60, "S": 1][String(c)] ?? 0); n = "" } }
         return total
     }
-    private static func date(_ v: String, _ params: [String: String]) -> (date: Date, allDay: Bool, zone: TimeZone)? {
-        let d = v.filter(\.isNumber).compactMap(\.wholeNumberValue); guard d.count >= 8 else { return nil }
+    private static func date(_ v: String, _ params: [String: String], _ find: (String) -> TimeZone? = zone(named:)) -> (date: Date, allDay: Bool, zone: TimeZone)? {
+        let d = v.prefix(100).filter(\.isNumber).compactMap(\.wholeNumberValue); guard d.count >= 8 else { return nil }
         func n(_ r: Range<Int>) -> Int { d[r].reduce(0) { $0 * 10 + $1 } }
-        let allDay = d.count < 14, zone = allDay ? .current : v.hasSuffix("Z") ? TimeZone(identifier: "UTC")! : params["TZID"].flatMap(zone(named:)) ?? .current
+        let allDay = d.count < 14, zone = allDay ? .current : v.hasSuffix("Z") ? TimeZone(identifier: "UTC")! : params["TZID"].flatMap(find) ?? .current
         var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
         var c = DateComponents(year: n(0..<4), month: n(4..<6), day: n(6..<8)); if !allDay { c.hour = n(8..<10); c.minute = n(10..<12); c.second = n(12..<14) }
         return cal.date(from: c).map { ($0, allDay, zone) }
@@ -106,7 +111,8 @@ enum ICS {
     // MARK: Repeating events
 
     /// Nil when the rule uses something we do not support; the caller then shows the first date only.
-    private static func expand(_ rule: String, start: Date, zone: TimeZone, from: Date, to: Date) -> [Date]? {
+    private static func expand(_ rule: String, start: Date, zone: TimeZone, from: Date, to: Date, left: inout Int) -> [Date]? {
+        guard rule.utf8.count <= longestRule else { return nil }
         var r: [String: String] = [:]
         for p in rule.uppercased().split(separator: ";") { let kv = p.split(separator: "=", maxSplits: 1).map(String.init); if kv.count == 2 { r[kv[0]] = kv[1] } }
         guard let freq = r["FREQ"], ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].contains(freq) else { return nil }
@@ -115,9 +121,9 @@ enum ICS {
         let step = min(1000, max(1, Int(r["INTERVAL"] ?? "") ?? 1)), count = r["COUNT"].flatMap { Int($0) }
         var until = to
         if let u = r["UNTIL"], let d = date(u, zone == .current ? [:] : ["TZID": zone.identifier]) { until = min(to, d.allDay ? cal.date(byAdding: .day, value: 1, to: d.date)!.addingTimeInterval(-1) : d.date) }
-        func ints(_ k: String) -> [Int] { (r[k] ?? "").split(separator: ",").compactMap { Int($0) }.filter { abs($0.clamped(to: -1000...1000)) <= 366 } }
+        func ints(_ k: String) -> [Int] { Array(Set((r[k] ?? "").split(separator: ",").compactMap { Int($0) }.filter { abs($0.clamped(to: -1000...1000)) <= 366 })).sorted() }
         let months = ints("BYMONTH").filter { (1...12).contains($0) }, monthDays = ints("BYMONTHDAY"), positions = ints("BYSETPOS")
-        let weekdays: [(nth: Int, day: Int)] = (r["BYDAY"] ?? "").split(separator: ",").compactMap { p in names.firstIndex(of: String(p.suffix(2))).map { ((Int(p.dropLast(2)) ?? 0).clamped(to: -60...60), $0 + 1) } }
+        let weekdays: [(nth: Int, day: Int)] = Set((r["BYDAY"] ?? "").split(separator: ",")).compactMap { p in names.firstIndex(of: String(p.suffix(2))).map { ((Int(p.dropLast(2)) ?? 0).clamped(to: -60...60), $0 + 1) } }
         let time = cal.dateComponents([.hour, .minute, .second], from: start), first = cal.dateComponents([.year, .month, .day, .weekday], from: start)
 
         func matches(_ days: [Date], nthWithin: Bool) -> [Date] { // days: a whole month or year
@@ -157,8 +163,13 @@ enum ICS {
                 return (y, months.sorted().flatMap { matches(month($0), nthWithin: true) })
             }
         }
+        // Without a COUNT nothing before the wanted days matters, so it starts just before them.
+        let units = Int(max(0, from.timeIntervalSince(start)) / 86400) / (["DAILY": 1, "WEEKLY": 7, "MONTHLY": 31][freq] ?? 366), skipped = count == nil ? max(0, units / step - 1) : 0
+        // How many days one round looks at.
+        let cost = ["DAILY": 1, "WEEKLY": 7, "MONTHLY": 31][freq] ?? (months.isEmpty ? 366 : 31 * months.count)
         var out: [Date] = [], seen = 0
-        for n in 0..<20000 {
+        for n in skipped..<skipped + 20000 {
+            left -= cost; if left < 0 { break }
             var (base, days) = period(n); if base > until { break }
             if !positions.isEmpty { days = positions.compactMap { p in let i = p > 0 ? p - 1 : days.count + p; return days.indices.contains(i) ? days[i] : nil }.sorted() }
             for d in days {
