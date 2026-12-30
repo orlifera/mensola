@@ -37,6 +37,6 @@ class Glass : Window
     {
         Native.SetWindowPos(Handle, Native.HWND_TOPMOST, r.Left, r.Top, r.Width, r.Height, Native.SWP_NOACTIVATE);
         // What WPF paints while the window gets another size can be lost, and it only paints again what changes. So once more, all of it.
-        if (size == (r.Width, r.Height) || Host.Env("ONCE") != null) return; size = (r.Width, r.Height); again.Stop(); again.Start();
+        if (size == (r.Width, r.Height)) return; size = (r.Width, r.Height); again.Stop(); again.Start();
     }
 }
