@@ -6,14 +6,16 @@ public static class More {
   [StructLayout(LayoutKind.Sequential)] public struct R { public int Left, Top, Right, Bottom; public override string ToString() { return Left + " " + Top + " " + Right + " " + Bottom; } }
   [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, out R r, uint f);
   public static string Work() { R r; SystemParametersInfo(0x30, 0, out r, 0); return r.ToString(); }
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
   static void Wait(int ms) { System.Threading.Thread.Sleep(ms); }
   /// Drags with the left button held, in small steps as a hand does.
   public static void Drag(int x, int y, int x2, int y2) {
-    Win.SetCursorPos(x, y); Wait(150); Win.mouse_event(2, 0, 0, 0, UIntPtr.Zero); Wait(150);
-    for (int i = 1; i <= 25; i++) { Win.SetCursorPos(x + (x2 - x) * i / 25, y + (y2 - y) * i / 25); Win.mouse_event(1, 0, 0, 0, UIntPtr.Zero); Wait(20); }
-    Wait(300); Win.mouse_event(4, 0, 0, 0, UIntPtr.Zero); Wait(400);
+    SetCursorPos(x, y); Wait(150); mouse_event(2, 0, 0, 0, UIntPtr.Zero); Wait(150);
+    for (int i = 1; i <= 25; i++) { SetCursorPos(x + (x2 - x) * i / 25, y + (y2 - y) * i / 25); mouse_event(1, 0, 0, 0, UIntPtr.Zero); Wait(20); }
+    Wait(300); mouse_event(4, 0, 0, 0, UIntPtr.Zero); Wait(400);
   }
-  public static void RightClick(int x, int y) { Win.SetCursorPos(x, y); Wait(100); Win.mouse_event(8, 0, 0, 0, UIntPtr.Zero); Win.mouse_event(16, 0, 0, 0, UIntPtr.Zero); }
+  public static void RightClick(int x, int y) { SetCursorPos(x, y); Wait(100); mouse_event(8, 0, 0, 0, UIntPtr.Zero); mouse_event(16, 0, 0, 0, UIntPtr.Zero); }
 }
 '@
 $pwsh = (Get-Process -Id $PID).Path; $win = "$env:SystemRoot"
