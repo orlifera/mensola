@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using Kit;
 
 namespace Mensola;
@@ -12,7 +13,7 @@ class Glass : Window
     public IntPtr Handle { get; private set; }
     public Glass(string title, bool takesKeys)
     {
-        this.takesKeys = takesKeys; Title = title; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true; ShowActivated = false;
+        this.takesKeys = takesKeys; Title = title; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; again.Tick += (_, _) => { again.Stop(); Native.InvalidateRect(Handle, IntPtr.Zero, false); }; ShowInTaskbar = false; Topmost = true; ShowActivated = false;
         WindowStartupLocation = WindowStartupLocation.Manual; Left = Top = -32000; Width = Height = 100; FontFamily = Ui.Font; UseLayoutRounding = true;
     }
     protected override void OnSourceInitialized(EventArgs e)
@@ -31,5 +32,11 @@ class Glass : Window
         Hear(m, w); return IntPtr.Zero;
     }
     protected virtual void Hear(int message, IntPtr w) { }
-    public void PlaceAt(Native.RECT r) => Native.SetWindowPos(Handle, Native.HWND_TOPMOST, r.Left, r.Top, r.Width, r.Height, Native.SWP_NOACTIVATE);
+    (int, int) size; readonly DispatcherTimer again = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    public void PlaceAt(Native.RECT r)
+    {
+        Native.SetWindowPos(Handle, Native.HWND_TOPMOST, r.Left, r.Top, r.Width, r.Height, Native.SWP_NOACTIVATE);
+        // What WPF paints while the window gets another size can be lost, and it only paints again what changes. So once more, all of it.
+        if (size == (r.Width, r.Height) || Host.Env("ONCE") != null) return; size = (r.Width, r.Height); again.Stop(); again.Start();
+    }
 }

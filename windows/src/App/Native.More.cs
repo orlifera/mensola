@@ -6,6 +6,7 @@ namespace Kit;
 public static partial class Native
 {
     public const int WM_NCACTIVATE = 0x0086, WM_MOUSEACTIVATE = 0x0021, WM_WINDOWPOSCHANGED = 0x0047, WM_SYSCOMMAND = 0x0112, WM_CLIPBOARDUPDATE = 0x031D, WM_DPICHANGED = 0x02E0;
+    [DllImport("user32.dll")] public static extern bool InvalidateRect(IntPtr h, IntPtr part, bool erase);
     [DllImport("user32.dll")] public static extern IntPtr DefWindowProc(IntPtr h, int message, IntPtr w, IntPtr l);
 
     [StructLayout(LayoutKind.Sequential)] public struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint uCallbackMessage, uEdge; public RECT rc; public IntPtr lParam; }
