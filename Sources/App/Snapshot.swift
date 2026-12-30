@@ -10,13 +10,14 @@ import SwiftUI
         sample()
         let words = (ProcessInfo.processInfo.environment["MENSOLA_SCREEN"] ?? "bar").split(separator: " ").map(String.init), bar = BarController(display: 0) // no such display, so it stays out of sight
         switch words[0] {
-        case "settings": SettingsWindow.shared.page = words[1]; let w = SettingsWindow.make(); w.appearance = Theme.appearance; Shot.save(w, to: path)
+        case "settings": // the page alone: off screen, macOS leaves the sidebar next to it empty
+            let w = window(CGSize(width: 600, height: words[1] == "Widgets" ? 1100 : 560)); w.contentView = NSHostingView(rootView: SettingsPage(name: words[1]).environment(\.locale, Fmt.locale).background(Color(nsColor: .windowBackgroundColor))); Shot.save(w, to: path)
         case "card":
             guard let item = store.profile.widgets.first(where: { $0.type == words[1] }), let info = Widgets.info(item.type) else { print("no widget \(words[1])"); exit(1) }
             let w = window(CGSize(width: CardController.width, height: 300)); w.contentView = NSHostingView(rootView: CardView(id: item.id, info: info, close: {}, resized: { h in afterLayout { w.setContentSize(CGSize(width: CardController.width, height: h)) } }).background(Color(nsColor: .windowBackgroundColor)))
             Shot.save(w, to: path)
         default:
-            let w = window(CGSize(width: 1400, height: 100)); w.contentView = NSHostingView(rootView: BarView(bar: bar).background(Color(nsColor: .windowBackgroundColor)))
+            let w = window(CGSize(width: 1400, height: 100)); let v = NSHostingView(rootView: BarView(bar: bar).background(Color(nsColor: .windowBackgroundColor))); v.sizingOptions = []; w.contentView = v
             Shot.save(w, to: path) {
                 let s = CGSize(width: bar.size.width.rounded(.up), height: bar.size.height.rounded(.up)); guard s.width > 0 else { return false }
                 if w.contentView!.frame.size != s { w.setContentSize(s); return false }; return true

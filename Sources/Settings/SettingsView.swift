@@ -9,13 +9,12 @@ import SwiftUI
     var launcher: String?
     @ObservationIgnored private var window: NSWindow?
     static func editLauncher(_ id: String) { show("Widgets"); shared.launcher = id }
-    static func make() -> NSWindow {
-        let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 780, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        w.title = "Mensola settings"; w.isReleasedWhenClosed = false; w.contentMinSize = CGSize(width: 660, height: 440); w.contentViewController = NSHostingController(rootView: SettingsView()); w.setContentSize(CGSize(width: 780, height: 600)); w.center(); shared.window = w; return w
-    }
     static func show(_ page: String? = nil) {
         if let page { shared.page = page }
-        let w = shared.window ?? make()
+        let w = shared.window ?? {
+            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 780, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            w.title = "Mensola settings"; w.isReleasedWhenClosed = false; w.contentMinSize = CGSize(width: 660, height: 440); w.contentViewController = NSHostingController(rootView: SettingsView()); w.setContentSize(CGSize(width: 780, height: 600)); w.center(); shared.window = w; return w
+        }()
         NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
     }
 }
@@ -29,13 +28,19 @@ struct SettingsView: View {
         NavigationSplitView {
             List(pages, id: \.0, selection: $model.page) { p in Label(p.0, systemImage: p.1) }.navigationSplitViewColumnWidth(180)
         } detail: {
-            Group { switch model.page { case "Look": LookPage(); case "Position": PositionPage(); case "GitHub": GitHubPage(); case "Supabase": SupabasePage(); case "About": AboutPage(); default: WidgetsPage() } }
-                .formStyle(.grouped).navigationTitle(model.page ?? "Widgets")
+            SettingsPage(name: model.page ?? "Widgets").navigationTitle(model.page ?? "Widgets")
         }
         .sheet(isPresented: Binding(get: { model.launcher.flatMap(store.widget) != nil }, set: { if !$0 { model.launcher = nil } })) {
             if let id = model.launcher { LauncherEditor(id: id) { model.launcher = nil } }
         }
         .environment(\.locale, Fmt.locale)
+    }
+}
+
+struct SettingsPage: View {
+    let name: String
+    var body: some View {
+        Group { switch name { case "Look": LookPage(); case "Position": PositionPage(); case "GitHub": GitHubPage(); case "Supabase": SupabasePage(); case "About": AboutPage(); default: WidgetsPage() } }.formStyle(.grouped)
     }
 }
 
