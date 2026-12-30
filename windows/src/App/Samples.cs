@@ -8,12 +8,13 @@ namespace Mensola;
 
 /// Draws the bar, a card or a page of the settings with invented data, for the tests and the README.
 /// MENSOLA_SHOW is "bar", "card <widget>", "tile <widget>" or "page <name>". With " out" at the end nobody is signed in.
+/// "+2" after a page leaves out its first two groups, because a picture cannot be taller than the screen. MENSOLA_CODE is the code of a private widget.
 static class Samples
 {
     public static void Draw(string show, string path)
     {
         bool nobody = show.EndsWith(" out"); if (nobody) show = show[..^4]; App.Frozen = new DateTimeOffset(2026, 5, 13, 10, 12, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 5, 13))); Fill(nobody); var (what, name) = show.Split(' ', 2) is [var a, var b] ? (a, b) : (show, "");
-        if (what == "page") { Shot.Save(SettingsWindow.Page(name), 640, path); return; }
+        if (what == "page") { var (page, skip) = name.Split('+') is [var p1, var n] ? (p1, int.Parse(n)) : (name, 0); var c = (StackPanel)SettingsWindow.Page(page); c.Children.RemoveRange(1, skip); Shot.Save(c, 640, path); return; }
         if (what == "card") { var w = App.State.Profiles.SelectMany(p => p.Widgets).First(x => x.Type == name); Shot.Save(Card.Make(w.Id, Widgets.Info(name)!, () => { }), double.NaN, path); return; }
         var over = new Canvas(); var g = new Grid(); g.Children.Add(new Tiles(_ => { }, over)); g.Children.Add(over); Shot.Save(g, double.NaN, path);
     }
@@ -22,8 +23,10 @@ static class Samples
         Readings.Now = new(23, 58, 9.3 * 1073741824, 16.0 * 1073741824, 212.0 * 1073741824, 476.0 * 1073741824, 84, false, new TimeSpan(3, 7, 20, 0)); NowPlaying.Current = new("Media Player", "Low Tide", "The Harbour Lights", true, Cover());
         Clips.Items = ["Meet at the north pier at 13:00", "https://example.com/tides", "(120 + 35) * 1.22"];
         static GitHubClient.Item Pr(string t, string r, int n, string? c) => new(t, "acme/" + r, n, $"https://github.com/acme/{r}/pull/{n}", c); Accounts.GitSample = signedOut ? new("", false) : new("octocat", true); Accounts.SupaSample = signedOut ? new("", "", "", false) : new("https://example.supabase.co", "", "sam@example.com", true);
+        if (Host.Env("CODE") is { } code) PrivateWidgets.Add(code);
         foreach (var w in App.State.Profiles.SelectMany(p => p.Widgets))
         {
+            if (PrivateWidgets.List.FirstOrDefault(d => d.Type == w.Type) is { } own) Feeds.Of<List<Count>>(w.Id).Show(own.Rows.Select((_, i) => new Count(new[] { 7, 31, 2, 1204 }[i % 4])).ToList());
             foreach (var x in Shortcut.Read(w)) if (x.Kind != "url") Apps.Preload(x.Target);
             if (w.Type == "weather") Feeds.Of<Net.Forecast>(w.Id).Show(new(19, 2, 11, true, [new("2026-05-13", 2, 21, 13, 0), new("2026-05-14", 0, 24, 14, 0), new("2026-05-15", 61, 18, 12, 80), new("2026-05-16", 3, 19, 11, 20), new("2026-05-17", 95, 17, 10, 65)]));
             if (w.Type == "calendar") { CalendarEvent E(string t, double h, bool all = false) { var s = App.Now.AddHours(h - 10.2); return new(t, s, s.AddHours(all ? 24 : 1), all); } Feeds.Of<List<CalendarEvent>>(w.Id).Show([E("Bakery site review", 10.75), E("Lunch with Sam", 13), E("Tide clock demo", 34.5), E("Harbour festival", 72, true)]); }

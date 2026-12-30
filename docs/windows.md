@@ -2,9 +2,9 @@
 
 The Windows version, in beta. It needs Windows 11.
 
-**What has been tested:** GitHub's Windows machine (Windows Server 2025, one display at 100%) builds it on every change and uses it like a person. It measures that a maximised Notepad stops next to the bar and gets the space back when Mensola quits or crashes. It watches the clock pass a minute, runs a focus session, writes a note, ticks off a task, drags tiles and files, picks a colour, controls a stand-in music player, reads a number and a calendar from a local address, and changes the settings.
+**What has been tested:** GitHub's Windows machine (Windows Server 2025, one display at 100%) builds it on every change and uses it like a person. It measures that a maximised Notepad stops next to the bar and gets the space back when Mensola quits or crashes. It watches the clock pass a minute, runs a focus session, writes a note, ticks off a task, drags tiles and files, picks a colour, adds a private widget, switches profiles, controls a stand-in music player, reads a number and a calendar from a local address, and changes the settings.
 
-**What hasn't:** nobody has used it on a real PC. These are untested: several displays, scaling above 100%, the glass of the bar, sleep, a battery, real music players, virtual desktops, and signing in to GitHub or Supabase. The Arm build has never been started.
+**What hasn't:** nobody has used it on a real PC. These are untested: several displays, scaling above 100%, the glass of the bar, sleep, a battery, real music players, virtual desktops, high contrast and screen readers. So are the messages at the end of a focus session and for water, the volume and the other quick controls, *Open when I sign in*, real weather and exchange rates, and signing in to GitHub or Supabase. The Arm build has never been started.
 
 ## Install
 
@@ -25,6 +25,7 @@ To remove it, switch off *Open when I sign in*, disconnect GitHub and Supabase i
 | Most used counts Mac apps | It counts the program in front, and only while you are at the PC |
 | Dark mode, in the quick controls | Light or dark for Windows and its apps |
 | Screenshots by macOS | Screenshots with the Snipping Tool |
+| Every time zone | The time zones that Windows knows, which is nearly all |
 | Sign-ins are in the keychain | They are in the Credential Manager |
 | Private widget codes | The same codes. Common icons have a match, others show a lock |
 
