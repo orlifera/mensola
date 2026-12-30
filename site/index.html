@@ -159,7 +159,7 @@
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
   .cols > div { display: grid; gap: 16px; }
   .group { border-radius: 32px; padding: 26px 30px 30px; }
-  .group h3, .all h3 { margin: 0; font: 400 29px/1.2 Marcellus, Georgia, serif; }
+  .group h3, .all h3, .install h3 { margin: 0; font: 400 29px/1.2 Marcellus, Georgia, serif; }
   dl { margin: 0; } dt { font-weight: 600; margin-top: 16px; } dd { margin: 1px 0 0; font-size: 16px; line-height: 1.5; }
 
   /* The bar itself */
@@ -345,6 +345,17 @@
         <li>The shelf appears. Its icon in the menu bar has the settings.</li>
       </ol>
       <p class="soft small">To check the download, run <code>shasum -a 256 ~/Downloads/Mensola.zip</code>. It should print <code>SHA_PLACEHOLDER</code></p>
+    </div>
+  </div>
+  <div class="pair" id="windows" style="align-items:start;margin-top:clamp(56px,7vw,96px)">
+    <div><h3>On Windows 11, in beta</h3><p class="soft" style="margin-top:14px">The same shelf and the same widgets. Windows keeps its space free, so a maximised window stops next to it. Now playing works with almost any player, and Control + Alt + M shows or hides the bar.</p><p class="soft small" style="margin-top:14px"><a href="WINDOWS_URL/Mensola-win-x64.zip">Download for Windows</a> (WINDOWS_MB MB), or <a href="WINDOWS_URL/Mensola-win-arm64.zip">for a PC with an Arm chip</a></p></div>
+    <div>
+      <ol>
+        <li>Unzip the download where you want to keep it.</li>
+        <li>Open <b>Mensola.exe</b>. Windows will warn that it doesn’t know who made it. Choose <b>More info</b>, then <b>Run anyway</b>.</li>
+        <li>The shelf appears above the taskbar. Right-click it for the settings.</li>
+      </ol>
+      <p class="soft small">It passes its tests on a Windows machine at GitHub, but nobody has used it on a real PC yet.</p>
     </div>
   </div>
 </section>

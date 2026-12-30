@@ -4,7 +4,7 @@
 
 - Site and download: https://mensola.netlify.app/
 - Price: free
-- Needs: macOS 14 or later, Apple silicon or Intel
+- Needs: macOS 14 or later, Apple silicon or Intel. A version for Windows 11 is in beta
 
 ## Widgets
 
