@@ -15,7 +15,7 @@ static partial class Widgets
     {
         var p = Place(w); var f = Feeds.Of<Net.Forecast>(w.Id).Want(p is { } x ? $"{x.Lat} {x.Lon}" : "", 900, () => Net.Weather(p!.Value.Lat, p.Value.Lon));
         if (p == null || f.Value is not { } v) return new($"{p} {f.Error}", p == null ? "Set your city" : f.Error ?? p.Value.City, l => Mensola.Face.Stack(l, Bits.Sky(1, true, 24 * l.K, l.Tone.Accent), Mensola.Face.Sub(l, p == null ? "Set your city" : f.Error ?? p.Value.City)));
-        return new($"{v.Temp} {v.Code} {v.IsDay} {p.Value.City}", $"{Math.Round(v.Temp)} degrees, {Bits.SkyName(v.Code)}, {p.Value.City}", l => Mensola.Face.Stack(l, Ui.Line(6 * l.K, Mensola.Face.Big(l, Degrees(v.Temp)), Bits.Sky(v.Code, v.IsDay, 24 * l.K, l.Tone.Accent)), Mensola.Face.Sub(l, p.Value.City)));
+        return new($"{v.Temp} {v.Code} {v.IsDay} {p.Value.City}", $"{Math.Round(v.Temp)} degrees, {Bits.SkyName(v.Code)}, {p.Value.City}", l => Mensola.Face.Stack(l, Mensola.Face.Line(l, Mensola.Face.Big(l, Degrees(v.Temp)), Bits.Sky(v.Code, v.IsDay, 24 * l.K, l.Tone.Accent)), Mensola.Face.Sub(l, p.Value.City)));
     })
     {
         Card = id =>

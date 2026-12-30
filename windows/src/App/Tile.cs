@@ -15,7 +15,14 @@ sealed record Face(string Key, string Say, Func<TileLook, UIElement> Draw)
         Stack(l, Line(l, glyph == null ? null : Glyph(l, glyph), big == null ? null : Big(l, big), second == null ? null : Glyph(l, second)), Sub(l, sub)));
 
     public static UIElement Stack(TileLook l, params UIElement?[] all) { var c = Bits.Column(2 * l.K, all); c.VerticalAlignment = l.Compact || l.Side ? VerticalAlignment.Center : VerticalAlignment.Bottom; return c; }
-    public static UIElement? Line(TileLook l, params UIElement?[] all) => all.OfType<UIElement>().ToArray() switch { [] => null, [var one] => one, var many => Ui.Line(6 * l.K, many) };
+    public static UIElement? Line(TileLook l, params UIElement?[] all) => all.OfType<UIElement>().ToArray() switch { [] => null, [var one] => one, var many when many.Any(e => e is Viewbox) => Fitted(l, many), var many => Ui.Line(6 * l.K, many) };
+    /// The value gets the width that the symbols leave, and shrinks if that is not enough.
+    static UIElement Fitted(TileLook l, UIElement[] all)
+    {
+        var d = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left }; bool after = false; UIElement? value = null;
+        foreach (FrameworkElement e in all) if (e is Viewbox && value == null) { value = e; after = true; } else { DockPanel.SetDock(e, after ? Dock.Right : Dock.Left); e.Margin = after ? new Thickness(6 * l.K, 0, 0, 0) : new Thickness(0, 0, 6 * l.K, 0); d.Children.Add(e); }
+        d.Children.Add(value!); return d;
+    }
     public static UIElement Big(TileLook l, string s)
     {
         var t = new TextBlock { Text = s, FontFamily = Bits.Display, FontSize = 25 * l.K, FontWeight = FontWeights.SemiBold, Foreground = l.Tone.Text, LineHeight = 30 * l.K, LineStackingStrategy = LineStackingStrategy.BlockLineHeight }; Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
