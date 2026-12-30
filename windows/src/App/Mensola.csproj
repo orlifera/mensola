@@ -17,6 +17,8 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Version>0.1.0</Version>
     <Product>Mensola</Product>
+    <!-- Compiling everything again with a profile costs a few seconds of work after each start, and an app that rests gains nothing. -->
+    <TieredPGO>false</TieredPGO>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
