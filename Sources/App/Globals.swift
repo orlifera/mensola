@@ -8,6 +8,14 @@ let dataFolder = customData.map { URL(fileURLWithPath: $0, isDirectory: true) }
 let store = Store(folder: dataFolder)
 let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
+/// The time, except in the pictures for the tests, where it stands still.
+var rightNow: Date {
+    #if DEBUG
+    if let t = Shot.time { return t }
+    #endif
+    return .now
+}
+
 enum Fmt {
     static let locale = Locale(identifier: "en_GB")
     private static var made: [String: DateFormatter] = [:]
@@ -18,7 +26,7 @@ enum Fmt {
         return f.string(from: d)
     }
     static func time(_ d: Date, _ zone: TimeZone = .current) -> String { date(d, "HH:mm", zone) }
-    static func day(_ d: Date, now: Date = .now) -> String { let n = Day.between(now, d); return n == 0 ? "Today" : n == 1 ? "Tomorrow" : date(d, "EEEE d MMM") }
+    static func day(_ d: Date, now: Date = rightNow) -> String { let n = Day.between(now, d); return n == 0 ? "Today" : n == 1 ? "Tomorrow" : date(d, "EEEE d MMM") }
     static func clock(_ s: Int) -> String { String(format: "%02d:%02d", s / 60, s % 60) }
     static func number(_ n: Double, digits: Int = 2) -> String { n.formatted(.number.locale(locale).precision(.fractionLength(0...digits))) }
     static func short(_ n: Double) -> String { abs(n) >= 1e6 ? String(format: "%.1fM", n / 1e6) : abs(n) >= 1e4 ? String(format: "%.1fk", n / 1e3) : number(n) }

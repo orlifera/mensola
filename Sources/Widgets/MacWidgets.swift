@@ -71,7 +71,7 @@ private struct SystemFace: View {
     private func meter(_ name: String, _ v: Int) -> some View {
         let k = look.scale, w = (look.size == "wide" ? 110 : look.compact ? 30 : look.side ? 48 : 46) * k
         return HStack(spacing: 5 * k) {
-            Text(name).frame(width: 26 * k, alignment: .leading)
+            Text(name).fixedSize().frame(width: 26 * k, alignment: .leading)
             Capsule().fill(look.tone.text.opacity(0.16)).frame(width: w, height: 6 * k).overlay(alignment: .leading) { Capsule().fill(look.tone.accent).frame(width: max(2, w * CGFloat(v) / 100)) }
             if !look.compact && !look.side { Text("\(v)%").monospacedDigit().frame(width: 34 * k, alignment: .trailing) }
         }.font(.system(size: 11 * k)).accessibilityElement().accessibilityLabel("\(name) \(v)%")

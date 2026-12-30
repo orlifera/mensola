@@ -11,6 +11,9 @@ import SwiftUI
            let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { $0 != .current }) {
             other.activate(); NSApp.terminate(nil); return
         }
+        #if DEBUG
+        if let p = ProcessInfo.processInfo.environment["MENSOLA_SNAPSHOT"], customData != nil { Snapshot.take(to: p); return }
+        #endif
         NSApp.mainMenu = Self.mainMenu()
         // The update script stops the app with a signal. Quit properly, so everything is saved.
         signal(SIGTERM, SIG_IGN); stop = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)

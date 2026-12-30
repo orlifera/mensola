@@ -56,7 +56,7 @@ import SwiftUI
     func close() { monitors.forEach(NSEvent.removeMonitor); monitors = []; panel.delegate = nil; panel.orderOut(nil) }
 }
 
-private struct CardView: View {
+struct CardView: View {
     let id: String, info: WidgetInfo, close: () -> Void, resized: (CGFloat) -> Void
     @State private var body1: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
@@ -90,6 +90,6 @@ extension EnvironmentValues { var closeCard: () -> Void { get { self[CloseKey.se
 struct Ticking<C: View>: View {
     let every: TimeInterval?; @ViewBuilder let content: (Date) -> C
     var body: some View {
-        if let every { TimelineView(.periodic(from: Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / every).rounded(.down) * every), by: every)) { _ in content(.now) } } else { content(.now) }
+        if let every { TimelineView(.periodic(from: Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / every).rounded(.down) * every), by: every)) { _ in content(rightNow) } } else { content(rightNow) }
     }
 }

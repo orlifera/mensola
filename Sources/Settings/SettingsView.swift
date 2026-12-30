@@ -9,12 +9,13 @@ import SwiftUI
     var launcher: String?
     @ObservationIgnored private var window: NSWindow?
     static func editLauncher(_ id: String) { show("Widgets"); shared.launcher = id }
+    static func make() -> NSWindow {
+        let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 780, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        w.title = "Mensola settings"; w.isReleasedWhenClosed = false; w.contentMinSize = CGSize(width: 660, height: 440); w.contentViewController = NSHostingController(rootView: SettingsView()); w.setContentSize(CGSize(width: 780, height: 600)); w.center(); shared.window = w; return w
+    }
     static func show(_ page: String? = nil) {
         if let page { shared.page = page }
-        let w = shared.window ?? {
-            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 780, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.title = "Mensola settings"; w.isReleasedWhenClosed = false; w.contentMinSize = CGSize(width: 660, height: 440); w.contentViewController = NSHostingController(rootView: SettingsView()); w.setContentSize(CGSize(width: 780, height: 600)); w.center(); shared.window = w; return w
-        }()
+        let w = shared.window ?? make()
         NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
     }
 }

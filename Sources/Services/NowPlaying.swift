@@ -39,6 +39,9 @@ import AppKit
         let cover = p.count > 3 && p[3].hasPrefix("https:") ? URL(string: p[3]) : nil
         track = Track(app: app, title: p[1], artist: p[2], playing: p[0] == "playing", cover: cover)
     }
+    #if DEBUG
+    func sample() { track = Track(app: "Music", title: "Low Tide", artist: "The Harbour Lights", playing: true, cover: nil) }
+    #endif
     func tell(_ verb: String) {
         guard let app = player else { refresh(); return }
         Task { await run("/usr/bin/osascript", ["-e", "tell application \"\(app)\" to \(verb)"]); refresh() }

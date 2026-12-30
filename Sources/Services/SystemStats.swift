@@ -13,7 +13,14 @@ import IOKit.ps
     @ObservationIgnored private var battery: Battery?
     private let host = mach_host_self()
 
+    #if DEBUG
+    private var sampling = false
+    func sample() { sampling = true; now = Reading(cpu: 23, memory: 61, used: 9.8 * 1_073_741_824, total: 16 * 1_073_741_824, disk: Disk(free: 212e9, total: 494e9), battery: Battery(percent: 64, plugged: false), uptime: 277_200) }
+    #endif
     func read(force: Bool = false) {
+        #if DEBUG
+        if sampling { return }
+        #endif
         guard force || now == nil else { return }
         if Date.now.timeIntervalSince(slowAt) > 30 { slowAt = .now; disk = Self.readDisk(); battery = Self.readBattery() }
         let total = Double(ProcessInfo.processInfo.physicalMemory), used = min(total, memory())

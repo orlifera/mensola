@@ -85,6 +85,10 @@ struct Card<C: View>: View { @ViewBuilder let content: C; var body: some View { 
     private(set) var busy = false
     @ObservationIgnored private var key = ""
     @ObservationIgnored private var at = Date.distantPast
+    #if DEBUG
+    /// An invented answer, which counts as fresh.
+    func show(_ v: T, for key: String) { self.key = key; value = v; at = .now }
+    #endif
     func refresh(_ key: String, every: TimeInterval, _ work: () async throws -> T) async {
         if key != self.key { self.key = key; value = nil; error = nil; at = .distantPast; busy = false }
         guard !key.isEmpty, !busy, Date.now.timeIntervalSince(at) > (error == nil ? every : 60) else { return }

@@ -57,7 +57,7 @@ private final class FirstClickView<V: View>: NSHostingView<V> { override func ac
     @ObservationIgnored let panel = FloatingPanel(takesKeys: false)
     @ObservationIgnored var away = false { didSet { if away != oldValue { apply() } } }
     @ObservationIgnored var tiles: [String: CGRect] = [:]
-    @ObservationIgnored private var size = CGSize.zero
+    @ObservationIgnored private(set) var size = CGSize.zero
     @ObservationIgnored private var card: CardController?
     @ObservationIgnored private var leaving: Timer?
     @ObservationIgnored private var onScreen = false
