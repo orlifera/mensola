@@ -4,6 +4,8 @@
 
 # Mensola
 
+[![Tests](https://raw.githubusercontent.com/orlifera/mensola/badges/tests.svg)](https://github.com/orlifera/mensola/actions/workflows/tests.yml) [![Core coverage](https://raw.githubusercontent.com/orlifera/mensola/badges/coverage.svg)](#tests) [![Version](https://raw.githubusercontent.com/orlifera/mensola/badges/version.svg)](https://github.com/orlifera/mensola/releases/latest)
+
 **A second dock for your Mac, made of small live widgets.**
 
 Weather, tasks, a focus timer, your GitHub reviews and more, in one bar at the edge of the screen.<br>
@@ -138,3 +140,7 @@ xcodebuild -scheme Mensola -derivedDataPath build test   # the unit tests
 
 <https://mensola.netlify.app>, made from `site/`. `scripts/deploy-site.sh` takes the app from the latest release, checks it, fills in the
 version, size and checksum, and publishes the page to Netlify. Run it with `DRY_RUN=1` to only build `site/dist`.
+
+## Tests
+
+GitHub runs the tests on every push. Core coverage is the share of lines in `Sources/Core`, the app's logic, that they run. Windows and calls to macOS are left out of that number.
