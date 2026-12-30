@@ -7,7 +7,12 @@ static class Program
 {
     // A second start brings back a bar that was hidden, and opens the settings.
     [STAThread]
-    static int Main() => Host.Run("Mensola", Start, () => { if (Shelf.HiddenByUser) Shelf.Hide(false); SettingsWindow.Show(); });
+    static int Main()
+    {
+        // Host.Run leaves the folder that Mensola was started in, so a relative path has to be settled first.
+        if (Environment.GetEnvironmentVariable("MENSOLA_SNAPSHOT") is { Length: > 0 } p) Environment.SetEnvironmentVariable("MENSOLA_SNAPSHOT", System.IO.Path.GetFullPath(p));
+        return Host.Run("Mensola", Start, () => { if (Shelf.HiddenByUser) Shelf.Hide(false); SettingsWindow.Show(); });
+    }
 
     static void Start()
     {

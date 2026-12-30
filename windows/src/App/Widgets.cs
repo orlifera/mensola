@@ -45,7 +45,7 @@ static partial class Widgets
             });
             return Ui.Column(10, new Live(() => string.Join(",", Zones()) + Fmt.Time(App.Now), () => Zones().Count == 0 ? Bits.Hint("Add a city to see its time next to yours.") : Ui.Column(4, Zones().Select(z =>
             {
-                var t = Core.Zones.Time(App.Now, z); return (UIElement)Beside(Bits.Row(Core.Zones.City(z), Fmt.Time(t), Fmt.Date(t, "dddd")), Bits.Small("\uE711", "Remove " + Core.Zones.City(z), () => Save(Zones().Where(x => x != z))));
+                var t = Core.Zones.Time(App.Now, z); return (UIElement)Beside(Bits.Row(Core.Zones.City(z), t is { } at ? Fmt.Time(at) : "–", t is { } day ? Fmt.Date(day, "dddd") : "Windows does not know this one"), Bits.Small("\uE711", "Remove " + Core.Zones.City(z), () => Save(Zones().Where(x => x != z))));
             }).ToArray())), box, hits);
         }
     };

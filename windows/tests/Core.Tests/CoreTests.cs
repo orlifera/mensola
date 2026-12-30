@@ -59,8 +59,8 @@ public class CoreTests
     [Fact] public void Cities()
     {
         Assert.Equal(["Asia/Tokyo"], Zones.Find("tokyo", [])); Assert.Empty(Zones.Find("tokyo", ["Asia/Tokyo"])); Assert.Contains("America/New_York", Zones.Find("new york", [])); Assert.Equal("New York", Zones.City("America/New_York"));
-        foreach (var z in Zones.All) Assert.True(TimeZoneInfo.TryFindSystemTimeZoneById(z, out _), z);
-        Assert.Equal("19:12", Fmt.Time(Zones.Time(At("2026-05-13T10:12:00Z"), "Asia/Tokyo"))); Assert.Equal(At("2026-05-13T10:12:00Z"), Zones.Time(At("2026-05-13T10:12:00Z"), "Nowhere"));
+        Assert.InRange(Zones.All.Count(Zones.Known), Zones.All.Length * 95 / 100, Zones.All.Length); foreach (var z in Zones.All) if (!Zones.Known(z)) Assert.DoesNotContain(z, Zones.Find(Zones.City(z), [], 99));
+        Assert.Equal("19:12", Fmt.Time(Zones.Time(At("2026-05-13T10:12:00Z"), "Asia/Tokyo")!.Value)); Assert.Null(Zones.Time(At("2026-05-13T10:12:00Z"), "Nowhere"));
     }
 
     // Saved data
