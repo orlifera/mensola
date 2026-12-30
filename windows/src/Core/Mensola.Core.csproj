@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app's logic. No calls to Windows, so it also runs and is tested on a Mac. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Mensola.Core</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The cities of the public domain time zone database. Windows knows its zones by other names, but understands these. -->
+    <EmbeddedResource Include="zones.txt" LogicalName="zones.txt" />
+  </ItemGroup>
+</Project>

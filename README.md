@@ -19,7 +19,7 @@ Native Swift, Liquid Glass, about 2 MB to download.
 
 </div>
 
-*Mensola* is Italian for *shelf*. It stays on every Space, steps aside for full screen apps, and never takes the keyboard from the app you are working in.
+*Mensola* is Italian for *shelf*. It stays on every Space, steps aside for full screen apps, and never takes the keyboard from the app you are working in. There is a [version for Windows 11](docs/windows.md) too, in beta.
 
 ## Why you might like it
 
@@ -40,6 +40,8 @@ Native Swift, Liquid Glass, about 2 MB to download.
 Liquid Glass needs macOS 26 or later. Earlier versions get the classic blur. The bar follows Reduce Motion, Reduce Transparency and Increase Contrast, and works with VoiceOver.
 
 ## Install
+
+For Windows, see [Mensola for Windows](docs/windows.md).
 
 Paste this in Terminal. The same line updates it later.
 
