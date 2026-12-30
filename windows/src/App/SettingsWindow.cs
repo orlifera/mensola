@@ -43,7 +43,7 @@ static class SettingsWindow
         return Bits.Column(7, title == null ? null : Ui.Text(title, 14, bold: true), b, foot == null ? null : Bits.Hint(foot));
     }
     static DockPanel Line(string label, params UIElement[] right) => Ui.Between(Ui.Text(label), right);
-    static UIElement Labelled(string label, string note, UIElement right) => Ui.Between(Ui.Column(1, Ui.Text(label), Bits.Hint(note)), right);
+    static UIElement Labelled(string label, string note, UIElement right) { var words = Ui.Column(1, Ui.Text(label), Bits.Hint(note)); words.Margin = new Thickness(0, 0, 16, 0); return Ui.Between(words, right); }
     static void Set(Func<AppState, AppState> change) => App.Store.Update(change);
 
     static UIElement?[] WidgetsPage()
