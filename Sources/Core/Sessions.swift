@@ -1,6 +1,6 @@
 import Foundation
 
-/// One Claude Code session, as Grafite's hooks keep it: a small file for each. Only what the pill shows is read.
+/// One Claude Code session, as the hooks keep it: a small file for each. Only what the pill shows is read.
 struct ClaudeSession: Equatable, Identifiable {
     /// In the order they matter: a session that asks comes first.
     enum State: Int, CaseIterable { case asking, working, idle }
