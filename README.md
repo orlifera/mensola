@@ -4,16 +4,12 @@
 
 # Mensola
 
-[![Tests](https://raw.githubusercontent.com/orlifera/mensola/badges/tests.svg)](https://github.com/orlifera/mensola/actions/workflows/tests.yml) [![Core coverage](https://raw.githubusercontent.com/orlifera/mensola/badges/coverage.svg)](#tests) [![Version](https://raw.githubusercontent.com/orlifera/mensola/badges/version.svg)](https://github.com/orlifera/mensola/releases/latest)
-
 **A second dock for your Mac, made of small live widgets.**
 
 Weather, tasks, a focus timer, your GitHub reviews and more, in one bar at the edge of the screen.<br>
 Native Swift, Liquid Glass, about 2 MB to download.
 
 [**Download**](https://github.com/orlifera/mensola/releases/latest) · [Widgets](#widgets) · [GitHub](#github) · [Privacy](#privacy) · [Build it](#build-it)
-
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple) ![Swift](https://img.shields.io/badge/Swift-native-F05138?logo=swift&logoColor=white) ![Universal](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-3D7DFF)
 
 <img src="docs/images/weather.png" alt="The bar at the top of the screen with the weather card open">
 
