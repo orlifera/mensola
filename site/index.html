@@ -193,8 +193,6 @@
   }
   @media (prefers-reduced-transparency: reduce) { .glass { --tint: #26241f !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } .light .shelf, .light .card { --tint: #f4f2ee !important; } }
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } html { scroll-behavior: auto; } }
-.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
-.badges a { display: block; line-height: 0; }
 </style>
 </head>
 <body>
@@ -204,7 +202,7 @@
     <div class="scene s1"><div class="title glass">
       <h1>A shelf of widgets for your Mac</h1>
       <p>Mensola is a widget bar made of Liquid Glass. The time, the weather, your music and your tasks sit at the edge of the screen, with 22 widgets to choose from. The one below works, so click around.</p>
-      <div class="acts"><a class="get" href="Mensola.zip" download>Download for Mac</a><button class="link" data-go="1">Switch to Focus</button></div><p class="badges"><a href="https://github.com/orlifera/mensola/actions/workflows/tests.yml"><img src="badges/tests.svg" alt="Tests, latest result" height="24"></a><a href="https://github.com/orlifera/mensola#tests" title="The share of the app’s logic that the tests run. Windows and calls to macOS aren’t counted."><img src="badges/coverage.svg" alt="Test coverage of the app’s logic" height="24"></a><a href="https://github.com/orlifera/mensola/releases/latest"><img src="badges/version.svg" alt="Latest version" height="24"></a></p>
+      <div class="acts"><a class="get" href="Mensola.zip" download>Download for Mac</a><button class="link" data-go="1">Switch to Focus</button></div>
       <p class="small">Free, SIZE_MB MB. For macOS 14 or later, with Liquid Glass from macOS 26.</p>
     </div></div>
     <div class="scene s2" inert><div class="title glass">
@@ -376,7 +374,7 @@
 
 <footer>
   <div class="plank" aria-hidden="true"></div>
-  <div class="wrap"><span><i>Mensola</i> is Italian for shelf.</span><span class="soft">Paintings by Cézanne, Sánchez Cotán and Van Gogh. Not affiliated with Apple, GitHub or Supabase.</span></div>
+  <div class="wrap"><span><i>Mensola</i> is Italian for shelf.</span><span class="soft">Paintings by Cézanne, Sánchez Cotán and Van Gogh. Not affiliated with Apple, GitHub or Supabase.</span><span>Made by Orlando Ferazzani</span><a href="https://github.com/orlifera">GitHub</a><a href="https://orlandoferazzani.dev/">Portfolio</a></div>
 </footer>
 
 <script>
