@@ -152,3 +152,7 @@ version, size and checksum, and publishes the page to Netlify. Run it with `DRY_
 GitHub runs the tests on every push. Core coverage is the share of lines in `Sources/Core`, the app's logic, that they run. Windows and calls to macOS are left out of that number. The run fails if it drops below 99%: the last lines are fallbacks that no input can reach.
 
 GitHub also draws the main screens with invented data and compares them, pixel by pixel, with the pictures in `Tests/Screens`. After a change you want, let GitHub draw the new ones, take them with `swift -O scripts/screens.swift accept`, look at them and commit them.
+
+## License
+
+[MIT](LICENSE).
