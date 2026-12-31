@@ -95,7 +95,7 @@ The **GitHub repo** widget shows stars, forks and open issues. Public repositori
 
 **Failing checks** lists your own repositories whose default branch fails its checks. **Waiting for you** adds up what needs you: reviews, your failing pull requests, issues assigned to you, Claude Code sessions that ask something, and the next event of the calendar on the bar.
 
-The sessions are the ones that Grafite's hooks record in `~/Library/Application Support/Grafite/Claude`; Mensola reads those files and never changes them. [Citofono](https://github.com/orlifera/citofono) shows them all, in a notch on the side of the screen.
+The sessions are the ones that Claude Code hooks record on this Mac; Mensola reads those files and never changes them. [Citofono](https://github.com/orlifera/citofono) shows them all, in a notch on the side of the screen.
 
 ## Supabase
 
