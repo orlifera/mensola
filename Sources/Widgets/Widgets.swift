@@ -17,7 +17,7 @@ struct WidgetInfo {
 }
 
 @MainActor enum Widgets {
-    static let builtIn: [WidgetInfo] = [ClockWidget.info, WeatherWidget.info, LauncherWidget.info, MostUsedWidget.info, TodoWidget.info, NoteWidget.info, FocusWidget.info, WaterWidget.info, MediaWidget.info, FilesWidget.info, SystemWidget.info, ControlsWidget.info, ClipboardWidget.info, CalculatorWidget.info, CalendarWidget.info, GitHubWidget.info, NumberWidget.info, InboxWidget.info, SupabaseWidget.info, dividerInfo, CountdownWidget.info, ColorWidget.info]
+    static let builtIn: [WidgetInfo] = [ClockWidget.info, WeatherWidget.info, LauncherWidget.info, MostUsedWidget.info, TodoWidget.info, NoteWidget.info, FocusWidget.info, WaterWidget.info, MediaWidget.info, FilesWidget.info, SystemWidget.info, ControlsWidget.info, ClipboardWidget.info, CalculatorWidget.info, CalendarWidget.info, GitHubWidget.info, NumberWidget.info, InboxWidget.info, ChecksWidget.info, WaitingWidget.info, SupabaseWidget.info, dividerInfo, CountdownWidget.info, ColorWidget.info]
     private static let byType = Dictionary(uniqueKeysWithValues: builtIn.map { ($0.type, $0) })
     /// The built-in widgets and any a code has added.
     static var all: [WidgetInfo] { builtIn + PrivateWidgets.shared.list.map(PrivateTile.info) }

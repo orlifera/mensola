@@ -72,6 +72,21 @@ actor GitHubClient {
         if let (n, c) = try? await send("/notifications?per_page=50", token: t), c == 200 { box.unread = (try? JSONDecoder().decode([JSON].self, from: n))?.count }
         return box
     }
+    struct Failing: Equatable, Sendable { var name: String, url: String }
+    static let checks = "query { viewer { repositories(first: 50, ownerAffiliations: OWNER, isFork: false, isArchived: false, orderBy: {field: PUSHED_AT, direction: DESC}) { nodes { nameWithOwner url defaultBranchRef { target { ... on Commit { statusCheckRollup { state } } } } } } } }"
+    /// Your own repositories whose default branch fails its checks, among the 50 pushed to most recently.
+    func failing() async throws -> [Failing] {
+        load(); guard let t = token else { throw Problem("Connect GitHub in Settings") }
+        let (d, code) = try await send("/graphql", token: t, body: try JSONEncoder().encode(["query": Self.checks]))
+        guard code != 401 else { throw refused(t) }; guard code == 200 else { throw Self.problem(code) }
+        let j = try JSONDecoder().decode(JSON.self, from: d)
+        guard let nodes = j["data"]["viewer"]["repositories"]["nodes"].array else { throw Problem(j["errors"].array?.first?["message"].string ?? "GitHub did not answer the question") }
+        return nodes.compactMap { n in
+            // The address is opened on a click, so it has to be GitHub's.
+            guard ["FAILURE", "ERROR"].contains(n["defaultBranchRef"]["target"]["statusCheckRollup"]["state"].string ?? ""), let name = n["nameWithOwner"].string, let url = n["url"].string, url.hasPrefix("https://github.com/") else { return nil }
+            return Failing(name: name, url: url)
+        }
+    }
     /// A repository, private ones too when the token may read them. Works without a token for public ones.
     func repo(_ name: String) async throws -> Net.Repo {
         guard name.range(of: #"^[\w-]+/(?!\.{1,2}$)[\w.-]+$"#, options: .regularExpression) != nil else { throw Problem("Write it as owner/repository") }

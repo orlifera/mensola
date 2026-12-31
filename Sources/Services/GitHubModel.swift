@@ -31,5 +31,11 @@ import Foundation
         #endif
         defer { refresh() }; return try await client.inbox()
     }
+    func failing() async throws -> [GitHubClient.Failing] {
+        #if DEBUG
+        if sample != nil { return [] }
+        #endif
+        defer { refresh() }; return try await client.failing()
+    }
     func repo(_ name: String) async throws -> Net.Repo { defer { refresh() }; return try await client.repo(name) }
 }
