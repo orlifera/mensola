@@ -4,6 +4,8 @@ import SwiftUI
 /// A borderless panel that never takes focus from the app in front.
 final class FloatingPanel: NSPanel {
     private let takesKeys: Bool
+    /// The bar is: it stands still while macOS slides from one desktop to the next. A card is not, and goes with its desktop.
+    var pinned = false
     /// Liquid Glass on macOS 26 and later, the classic blur before that.
     private let surface: NSView
     init(takesKeys: Bool) {
@@ -21,7 +23,7 @@ final class FloatingPanel: NSPanel {
     /// On every Space. macOS keeps `.fullScreenNone` windows off full screen Spaces by itself.
     func joinSpaces() {
         let b: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, store.state.fullscreenHide ? .fullScreenNone : .fullScreenAuxiliary]
-        if collectionBehavior != b { collectionBehavior = b }
+        if collectionBehavior != b { collectionBehavior = b; if pinned { FixedSpace.pin(self) } }
     }
     override var canBecomeKey: Bool { takesKeys }
     /// Makes the right-click menu for a point in the window.
@@ -89,7 +91,7 @@ private final class FirstClickView<V: View>: NSHostingView<V> { override func ac
         let off = Placement.away(home, screen: screen.frame, edge: store.state.edge), slide = store.state.autohide && !Shelf.shared.hidden && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if show {
             if slide { panel.setFrame(off, display: false) }
-            panel.alphaValue = 1; panel.orderFrontRegardless()
+            panel.alphaValue = 1; panel.orderFrontRegardless(); panel.pinned = true; FixedSpace.pin(panel)
             if slide { move(to: home) } else { panel.setFrame(home, display: true) }
         } else if slide { move(to: off) { [weak self] in if self?.onScreen == false { self?.panel.orderOut(nil) } } }
         else { panel.orderOut(nil) }

@@ -39,7 +39,8 @@ import SwiftUI
     private static func signature() -> String { let s = store.state; return "\(s.edge) \(s.align) \(s.display) \(s.size) \(s.autohide) \(s.theme)" }
 
     func checkFullScreen() {
-        let on = FullScreen.isOn(NSApp.currentSystemPresentationOptions.rawValue)
+        // A bar in the fixed Space is no longer kept off a full screen Space by macOS, so the Space itself is asked too.
+        let on = FullScreen.isOn(NSApp.currentSystemPresentationOptions.rawValue) || FixedSpace.fullScreen
         if on != fullScreen { fullScreen = on; refresh() }
     }
     func toggle() { hiddenByUser.toggle(); if !hiddenByUser { bars.values.forEach { $0.away = false } }; refresh() }

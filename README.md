@@ -70,7 +70,7 @@ Press <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>M</kbd> to show or hide the 
 | **Get things done** | To-do, Note, Focus timer, Water |
 | **Your Mac** | Launcher, Most used apps, Now playing, File tray, System, Quick controls, Clipboard |
 | **Handy** | Calculator with units and currencies, Colour picker, Divider |
-| **For work** | GitHub inbox, GitHub repo, Live number (any JSON address), Supabase row counts |
+| **For work** | GitHub inbox, GitHub repo, Failing checks, Waiting for you, Live number (any JSON address), Supabase row counts |
 
 <img src="docs/images/todos.png" alt="The to-do card, open under its tile">
 
@@ -92,6 +92,10 @@ Open **Settings > GitHub**, create a token with one of the two buttons and paste
 | Classic, with `repo` and `notifications` | Everything you can see | GitHub allows it. Mensola never does. |
 
 The **GitHub repo** widget shows stars, forks and open issues. Public repositories need no token.
+
+**Failing checks** lists your own repositories whose default branch fails its checks. **Waiting for you** adds up what needs you: reviews, your failing pull requests, issues assigned to you, Claude Code sessions that ask something, and the next event of the calendar on the bar.
+
+The sessions are the ones that Grafite's hooks record in `~/Library/Application Support/Grafite/Claude`; Mensola reads those files and never changes them. [Citofono](https://github.com/orlifera/citofono) shows them all, in a notch on the side of the screen.
 
 ## Supabase
 

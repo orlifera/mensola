@@ -284,7 +284,7 @@ private struct PrivateCard: View {
                     }
                     Hint(v.lazy.compactMap(\.error).first ?? "Refreshes every five minutes.")
                 } else { Hint(feed.error ?? "Loading…") }
-                if def.headlines.count > 1 { Picker("On the tile", selection: Binding(get: { PrivateTile.headline(item, def).key }, set: { store.set(item.id, ["headline": .string($0)]) })) { ForEach(def.headlines, id: \.key) { Text($0.label).tag($0.key) } }.pickerStyle(.segmented).labelsHidden().accessibilityLabel("On the tile") }
+                if def.headlines.count > 1 { Picker("On the tile", selection: Binding(get: { PrivateTile.headline(item, def).key }, set: { store.set(item.id, ["headline": .string($0)]) })) { ForEach(def.headlines, id: \.key) { Text($0.label).tag($0.key) } }.pickerStyle(.segmented).labelsHidden().accessibilityLabel("On the tile").frame(maxWidth: CardController.width - 28) /* long names would make the whole card wider than its window */ }
             }
         }
     }
